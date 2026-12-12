@@ -203,8 +203,8 @@ function CommandCenterInner() {
   const [logFilter, setLogFilter] = useState<"all" | "honeypot" | "safe">(
     "all"
   );
-  const [selectedSessionLog, setSelectedSessionLog] =
-    useState<AttackLog | null>(null);
+  const [selectedSessionId, setSelectedSessionId] =
+    useState<string | null>(null);
 
   const telemetryCacheRef = useRef<
     Record<string, { logs: AttackLog[]; canaries: CanaryToken[] }>
@@ -268,8 +268,8 @@ function CommandCenterInner() {
       setResetFeedback(
         `Đã mở khóa phiên "${sessionId}" — chuyển về Người dùng chính đáng.`
       );
-      if (selectedSessionLog?.session_id === sessionId) {
-        setSelectedSessionLog(null);
+      if (selectedSessionId === sessionId) {
+        setSelectedSessionId(null);
       }
       await loadTelemetry(selectedProjectId);
     } catch (err) {
@@ -305,43 +305,132 @@ function CommandCenterInner() {
     };
   }, [logs, canaries]);
 
-  const pageSize = 4;
-  const maxPage = Math.max(0, Math.ceil(logs.length / pageSize) - 1);
-  const pagedLogs = useMemo(
-    () => logs.slice(pageIdx * pageSize, pageIdx * pageSize + pageSize),
-    [logs, pageIdx]
-  );
+  const groupedSessions = useMemo(() => {
+    const bySession = new Map<string, AttackLog[]>();
+    for (const log of logs) {
+      const arr = bySession.get(log.session_id);
+      if (arr) {
+        arr.push(log);
+      } else {
+        bySession.set(log.session_id, [log]);
+      }
+    }
 
-  const highlightedLog = useMemo(() => {
-    return (
-      pagedLogs.find(
-        (l) => Boolean(l.honeypot_response) || l.detection_source !== "none"
-      ) ||
-      pagedLogs[0] ||
-      null
+    const groups = Array.from(bySession.entries()).map(
+      ([session_id, rawMessages]) => {
+        const messages = [...rawMessages].sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+        const firstLog = messages[0];
+        const latestLog = messages[messages.length - 1];
+        const honeypotMsgs = messages.filter(
+          (m) => Boolean(m.honeypot_response) || m.detection_source !== "none"
+        );
+        const isHoneypot = honeypotMsgs.length > 0;
+        const maxScore = Math.max(
+          ...messages.map((m) =>
+            Math.round(
+              (m.confidence ??
+                (Boolean(m.honeypot_response) || m.detection_source !== "none"
+                  ? 0.95
+                  : 0.05)) * 100
+            )
+          )
+        );
+        const primaryAttackLog =
+          honeypotMsgs.find(
+            (m) => m.attack_type && m.attack_type !== "sticky_trap"
+          ) ||
+          honeypotMsgs[0] ||
+          latestLog;
+        const attackLabel =
+          ATTACK_TYPE_LABELS[primaryAttackLog.attack_type] ||
+          primaryAttackLog.attack_type;
+
+        const latestGeo = ((latestLog.metadata?.geo ||
+          firstLog.metadata?.geo ||
+          {}) as Record<string, string>);
+        const geoLocation = [latestGeo.city, latestGeo.region, latestGeo.country]
+          .filter(Boolean)
+          .join(", ");
+        const geoShort = [latestGeo.city, latestGeo.country]
+          .filter(Boolean)
+          .join(", ");
+        const geoOrg = latestGeo.org || "";
+        const tokenSet = new Set<string>();
+        for (const m of messages) {
+          const tid = m.metadata?.token_id as string | undefined;
+          const hkey = m.metadata?.honey_key as string | undefined;
+          if (tid) tokenSet.add(tid);
+          if (hkey) tokenSet.add(hkey);
+        }
+
+        return {
+          session_id,
+          messages,
+          firstLog,
+          latestLog,
+          firstSeenAt: firstLog.created_at,
+          lastSeenAt: latestLog.created_at,
+          isHoneypot,
+          maxScore,
+          attackLabel,
+          clientIp: latestLog.client_ip || firstLog.client_ip || "—",
+          geoLocation,
+          geoShort,
+          geoOrg,
+          userAgent: latestLog.user_agent || firstLog.user_agent || "—",
+          tokens: Array.from(tokenSet),
+        };
+      }
     );
-  }, [pagedLogs]);
 
-  const otherPagedLogs = useMemo(
-    () => pagedLogs.filter((l) => l.id !== highlightedLog?.id),
-    [pagedLogs, highlightedLog]
+    // Phiên nào tới trước đứng đầu (ascending by firstSeenAt)
+    groups.sort(
+      (a, b) =>
+        new Date(a.firstSeenAt).getTime() - new Date(b.firstSeenAt).getTime()
+    );
+    return groups;
+  }, [logs]);
+
+  const selectedSession = useMemo(
+    () =>
+      selectedSessionId
+        ? groupedSessions.find((s) => s.session_id === selectedSessionId) ||
+          null
+        : null,
+    [groupedSessions, selectedSessionId]
   );
 
-  const filteredLogs = useMemo(() => {
-    return logs.filter((log) => {
-      const isHoneypot =
-        Boolean(log.honeypot_response) || log.detection_source !== "none";
-      if (logFilter === "honeypot" && !isHoneypot) return false;
-      if (logFilter === "safe" && isHoneypot) return false;
+  const pageSize = 4;
+  const maxPage = Math.max(0, Math.ceil(groupedSessions.length / pageSize) - 1);
+  const pagedSessions = useMemo(
+    () =>
+      groupedSessions.slice(pageIdx * pageSize, pageIdx * pageSize + pageSize),
+    [groupedSessions, pageIdx]
+  );
+
+  const highlightedSession = pagedSessions[0] || null;
+
+  const otherPagedSessions = useMemo(
+    () => pagedSessions.slice(1),
+    [pagedSessions]
+  );
+
+  const filteredSessions = useMemo(() => {
+    return groupedSessions.filter((session) => {
+      if (logFilter === "honeypot" && !session.isHoneypot) return false;
+      if (logFilter === "safe" && session.isHoneypot) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
-        log.session_id.toLowerCase().includes(q) ||
-        log.user_prompt.toLowerCase().includes(q) ||
-        log.attack_type.toLowerCase().includes(q)
+        session.session_id.toLowerCase().includes(q) ||
+        session.attackLabel.toLowerCase().includes(q) ||
+        session.messages.some((m) => m.user_prompt.toLowerCase().includes(q))
       );
     });
-  }, [logs, logFilter, searchQuery]);
+  }, [groupedSessions, logFilter, searchQuery]);
 
   const combinedError = projectsError || telemetryError;
   const topTwoProjects = projects.slice(0, 2);
@@ -506,7 +595,7 @@ function CommandCenterInner() {
               <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.16)] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-bold text-[#1A1A2E] tabular-nums pr-1">
-                    {stats.totalEvents} yêu cầu
+                    {groupedSessions.length} phiên ({stats.totalEvents} yêu cầu)
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#2ECC71]/15 font-semibold text-[#2ECC71] tabular-nums">
                     ↑ Chính đáng ({stats.safeCount})
@@ -538,180 +627,167 @@ function CommandCenterInner() {
                 </div>
               </div>
 
-              {pagedLogs.length === 0 ? (
+              {pagedSessions.length === 0 ? (
                 <div className="rounded-[18px] bg-[#F8F7FC] p-10 text-center text-xs text-[#8E8EA9]">
                   Chưa có hội thoại nào. Hãy thử nghiệm ở Phòng Thử Nghiệm hoặc chat trên web của bạn.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {/* Highlighted Latest / Attack Record inside dashed lavender container */}
-                  {highlightedLog && (
+                  {/* First-arrived Session Highlighted inside dashed lavender container */}
+                  {highlightedSession && (
                     <div className="rounded-[18px] bg-[#F4F2FB]/80 border border-dashed border-[#4B3B9B]/30 p-2">
-                      {(() => {
-                        const isHoneypot =
-                          Boolean(highlightedLog.honeypot_response) ||
-                          highlightedLog.detection_source !== "none";
-                        const score = Math.round(
-                          (highlightedLog.confidence ?? 0.95) * 100
-                        );
-                        return (
-                          <div className="rounded-[14px] bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                                  isHoneypot
-                                    ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                    : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                                }`}
-                              >
-                                {isHoneypot ? (
-                                  <ShieldAlert className="h-5 w-5" />
-                                ) : (
-                                  <ShieldCheck className="h-5 w-5" />
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-mono text-xs font-bold text-[#1A1A2E] truncate">
-                                    {highlightedLog.session_id}
-                                  </span>
-                                  <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
-                                    {new Date(
-                                      highlightedLog.created_at
-                                    ).toLocaleTimeString("vi-VN")}
-                                  </span>
-                                </div>
-                                <p className="text-xs text-[#8E8EA9] truncate mt-0.5">
-                                  {highlightedLog.user_prompt}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2.5 shrink-0">
-                              <span
-                                className={`font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
-                                  isHoneypot
-                                    ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                    : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                                }`}
-                              >
-                                {score}/100
-                              </span>
-                              {isHoneypot ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleResetSession(
-                                      highlightedLog.session_id,
-                                      highlightedLog.id
-                                    )
-                                  }
-                                  disabled={
-                                    resettingSession === highlightedLog.id
-                                  }
-                                  className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
-                                >
-                                  {resettingSession === highlightedLog.id
-                                    ? "Đang mở..."
-                                    : "Mở khóa phiên"}
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setSelectedSessionLog(highlightedLog)
-                                  }
-                                  className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition"
-                                >
-                                  Xem chi tiết
-                                </button>
-                              )}
-                            </div>
+                      <div className="rounded-[14px] bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                              highlightedSession.isHoneypot
+                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                            }`}
+                          >
+                            {highlightedSession.isHoneypot ? (
+                              <ShieldAlert className="h-5 w-5" />
+                            ) : (
+                              <ShieldCheck className="h-5 w-5" />
+                            )}
                           </div>
-                        );
-                      })()}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-[#1A1A2E] truncate">
+                                {highlightedSession.session_id}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B] tabular-nums">
+                                {highlightedSession.messages.length} tin nhắn
+                              </span>
+                              <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
+                                {new Date(
+                                  highlightedSession.firstSeenAt
+                                ).toLocaleTimeString("vi-VN")}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#8E8EA9] truncate mt-0.5">
+                              {highlightedSession.latestLog.user_prompt}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
+                              highlightedSession.isHoneypot
+                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                            }`}
+                          >
+                            {highlightedSession.maxScore}/100
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedSessionId(highlightedSession.session_id)
+                            }
+                            className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] text-xs font-semibold transition"
+                          >
+                            Chi tiết
+                          </button>
+                          {highlightedSession.isHoneypot && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleResetSession(highlightedSession.session_id)
+                              }
+                              disabled={
+                                resettingSession === highlightedSession.session_id
+                              }
+                              className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                            >
+                              {resettingSession === highlightedSession.session_id
+                                ? "Đang mở..."
+                                : "Mở khóa phiên"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   )}
 
-                  {/* Other Records */}
+                  {/* Other Grouped Sessions */}
                   <div className="space-y-2">
-                    {otherPagedLogs.map((log) => {
-                      const isHoneypot =
-                        Boolean(log.honeypot_response) ||
-                        log.detection_source !== "none";
-                      const score = Math.round((log.confidence ?? 0.95) * 100);
-                      return (
-                        <div
-                          key={log.id}
-                          className="rounded-[16px] bg-white hover:bg-white p-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.14),0_2px_6px_-2px_rgba(26,26,46,0.05)] hover:-translate-y-0.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                                isHoneypot
-                                  ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                  : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                              }`}
-                            >
-                              {isHoneypot ? (
-                                <ShieldAlert className="h-4 w-4" />
-                              ) : (
-                                <ShieldCheck className="h-4 w-4" />
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-bold text-[#1A1A2E] truncate">
-                                  {log.session_id}
-                                </span>
-                                <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
-                                  {new Date(log.created_at).toLocaleTimeString(
-                                    "vi-VN"
-                                  )}
-                                </span>
-                              </div>
-                              <p className="text-xs text-[#8E8EA9] truncate mt-0.5">
-                                {log.user_prompt}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2.5 shrink-0">
-                            <span
-                              className={`font-mono text-xs font-bold tabular-nums ${
-                                isHoneypot
-                                  ? "text-[#FF5A5F]"
-                                  : "text-[#2ECC71]"
-                              }`}
-                            >
-                              {score}/100
-                            </span>
-                            {isHoneypot ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleResetSession(log.session_id, log.id)
-                                }
-                                disabled={resettingSession === log.id}
-                                className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
-                              >
-                                {resettingSession === log.id
-                                  ? "Đang mở..."
-                                  : "Mở khóa phiên"}
-                              </button>
+                    {otherPagedSessions.map((session) => (
+                      <div
+                        key={session.session_id}
+                        className="rounded-[16px] bg-white hover:bg-white p-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.14),0_2px_6px_-2px_rgba(26,26,46,0.05)] hover:-translate-y-0.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                              session.isHoneypot
+                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                            }`}
+                          >
+                            {session.isHoneypot ? (
+                              <ShieldAlert className="h-4 w-4" />
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => setSelectedSessionLog(log)}
-                                className="px-3.5 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] text-xs font-semibold transition"
-                              >
-                                Xem chi tiết
-                              </button>
+                              <ShieldCheck className="h-4 w-4" />
                             )}
                           </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-[#1A1A2E] truncate">
+                                {session.session_id}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B] tabular-nums">
+                                {session.messages.length} tin nhắn
+                              </span>
+                              <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
+                                {new Date(
+                                  session.firstSeenAt
+                                ).toLocaleTimeString("vi-VN")}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#8E8EA9] truncate mt-0.5">
+                              {session.latestLog.user_prompt}
+                            </p>
+                          </div>
                         </div>
-                      );
-                    })}
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`font-mono text-xs font-bold tabular-nums ${
+                              session.isHoneypot
+                                ? "text-[#FF5A5F]"
+                                : "text-[#2ECC71]"
+                            }`}
+                          >
+                            {session.maxScore}/100
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedSessionId(session.session_id)
+                            }
+                            className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] text-xs font-semibold transition"
+                          >
+                            Chi tiết
+                          </button>
+                          {session.isHoneypot && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleResetSession(session.session_id)
+                              }
+                              disabled={resettingSession === session.session_id}
+                              className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                            >
+                              {resettingSession === session.session_id
+                                ? "Đang mở..."
+                                : "Mở khóa phiên"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -860,120 +936,120 @@ function CommandCenterInner() {
           </div>
 
           <div className="space-y-2.5">
-            {filteredLogs.length === 0 ? (
+            {filteredSessions.length === 0 ? (
               <div className="rounded-[18px] bg-[#F8F7FC] p-10 text-center text-sm text-[#8E8EA9]">
-                Không có bản ghi nào phù hợp.
+                Không có phiên hội thoại nào phù hợp.
               </div>
             ) : (
-              filteredLogs.map((log) => {
-                const isHoneypot =
-                  Boolean(log.honeypot_response) ||
-                  log.detection_source !== "none";
-                const score = Math.round((log.confidence ?? 0.95) * 100);
-                const attackLabel =
-                  ATTACK_TYPE_LABELS[log.attack_type] || log.attack_type;
-
-                return (
-                  <div
-                    key={log.id}
-                    className="bg-white rounded-[16px] px-4 py-3 border border-white/90 shadow-[0_8px_22px_-8px_rgba(75,59,155,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div
-                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                          isHoneypot
-                            ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                            : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                        }`}
-                      >
-                        {isHoneypot ? (
-                          <ShieldAlert className="h-4 w-4" />
-                        ) : (
-                          <ShieldCheck className="h-4 w-4" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#1A1A2E]">
-                            {log.session_id}
-                          </span>
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                              isHoneypot
-                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                            }`}
-                          >
-                            {isHoneypot
-                              ? `Honeypot • ${attackLabel}`
-                              : "Người dùng chính đáng"}
-                          </span>
-                          <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
-                            {new Date(log.created_at).toLocaleTimeString("vi-VN")}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#1A1A2E] mt-0.5 truncate" title={log.user_prompt}>
-                          {log.user_prompt}
-                        </p>
-                        {(() => {
-                          const geo = (log.metadata?.geo || {}) as Record<string, string>;
-                          const loc = [geo.city, geo.country].filter(Boolean).join(", ");
-                          const tokenId = log.metadata?.token_id as string | undefined;
-                          return (
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono text-[#8E8EA9]">
-                              <span>IP: {log.client_ip || "—"}</span>
-                              <span>Vị trí: {loc || "Nội bộ"}</span>
-                              <span className="truncate max-w-[140px]" title={log.user_agent || ""}>
-                                Thiết bị: {log.user_agent || "—"}
-                              </span>
-                              {tokenId && (
-                                <span className="text-[#FF5A5F] font-semibold">
-                                  Mồi: {tokenId}
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
-                          isHoneypot
-                            ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                            : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                        }`}
-                      >
-                        {score}/100
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => setSelectedSessionLog(log)}
-                        className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-semibold text-[#4B3B9B] transition"
-                      >
-                        Chi tiết
-                      </button>
-
-                      {isHoneypot && (
-                        <button
-                          type="button"
-                          onClick={() => handleResetSession(log.session_id, log.id)}
-                          disabled={resettingSession === log.id}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition disabled:opacity-50"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          {resettingSession === log.id
-                            ? "Đang mở..."
-                            : "Mở khóa"}
-                        </button>
+              filteredSessions.map((session) => (
+                <div
+                  key={session.session_id}
+                  className="bg-white rounded-[16px] px-4 py-3 border border-white/90 shadow-[0_8px_22px_-8px_rgba(75,59,155,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                        session.isHoneypot
+                          ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                          : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                      }`}
+                    >
+                      {session.isHoneypot ? (
+                        <ShieldAlert className="h-4 w-4" />
+                      ) : (
+                        <ShieldCheck className="h-4 w-4" />
                       )}
                     </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[#1A1A2E]">
+                          {session.session_id}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                            session.isHoneypot
+                              ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                              : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                          }`}
+                        >
+                          {session.isHoneypot
+                            ? `Honeypot • ${session.attackLabel}`
+                            : "Người dùng chính đáng"}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B] tabular-nums">
+                          {session.messages.length} tin nhắn
+                        </span>
+                        <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
+                          {new Date(session.firstSeenAt).toLocaleTimeString(
+                            "vi-VN"
+                          )}
+                          {session.messages.length > 1
+                            ? ` → ${new Date(
+                                session.lastSeenAt
+                              ).toLocaleTimeString("vi-VN")}`
+                            : ""}
+                        </span>
+                      </div>
+                      <p
+                        className="text-xs text-[#1A1A2E] mt-0.5 truncate"
+                        title={session.latestLog.user_prompt}
+                      >
+                        {session.latestLog.user_prompt}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono text-[#8E8EA9]">
+                        <span>IP: {session.clientIp}</span>
+                        <span>Vị trí: {session.geoShort || "Nội bộ"}</span>
+                        <span
+                          className="truncate max-w-[140px]"
+                          title={session.userAgent}
+                        >
+                          Thiết bị: {session.userAgent}
+                        </span>
+                        {session.tokens.length > 0 && (
+                          <span className="text-[#FF5A5F] font-semibold">
+                            Mồi: {session.tokens.join(", ")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                );
-              })
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
+                        session.isHoneypot
+                          ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                          : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                      }`}
+                    >
+                      {session.maxScore}/100
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSessionId(session.session_id)}
+                      className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-semibold text-[#4B3B9B] transition"
+                    >
+                      Chi tiết ({session.messages.length})
+                    </button>
+
+                    {session.isHoneypot && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetSession(session.session_id)}
+                        disabled={resettingSession === session.session_id}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        {resettingSession === session.session_id
+                          ? "Đang mở..."
+                          : "Mở khóa"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </div>
@@ -1061,115 +1137,153 @@ function CommandCenterInner() {
       )}
 
       {/* Session Detail Modal */}
-      {selectedSessionLog && (
-        <div className="fixed inset-0 z-50 bg-[#1A1A2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-[24px] max-w-2xl w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      {selectedSession && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1A1A2E]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedSessionId(null)}
+        >
+          <div
+            className="bg-white rounded-[24px] max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[88vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <div>
                 <h3 className="text-base font-bold text-[#1A1A2E]">
                   Chi tiết Phiên:{" "}
                   <span className="font-mono text-[#4B3B9B]">
-                    {selectedSessionLog.session_id}
+                    {selectedSession.session_id}
                   </span>
                 </h3>
                 <p className="text-xs text-[#8E8EA9]">
-                  {new Date(selectedSessionLog.created_at).toLocaleString(
-                    "vi-VN"
-                  )}
+                  Bắt đầu:{" "}
+                  {new Date(selectedSession.firstSeenAt).toLocaleString("vi-VN")}{" "}
+                  • {selectedSession.messages.length} lượt hội thoại
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedSessionLog(null)}
+                onClick={() => setSelectedSessionId(null)}
                 className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] flex items-center justify-center text-[#4B3B9B]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div className="bg-[#F8F7FC] rounded-[16px] p-4">
-                <div className="text-[11px] font-bold uppercase text-[#8E8EA9] mb-1">
-                  Tin nhắn người dùng
-                </div>
-                <p className="text-sm text-[#1A1A2E] whitespace-pre-wrap">
-                  {selectedSessionLog.user_prompt}
-                </p>
+            <div className="space-y-3 overflow-y-auto pr-1 flex-1">
+              <div className="space-y-2.5">
+                {selectedSession.messages.map((msg) => {
+                  const msgHoneypot =
+                    Boolean(msg.honeypot_response) ||
+                    msg.detection_source !== "none";
+                  const msgScore = Math.round((msg.confidence ?? 0.95) * 100);
+                  return (
+                    <div
+                      key={msg.id}
+                      className="rounded-[16px] bg-[#F8F7FC] border border-[#EDEAF8] p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span
+                          className={`font-bold px-2 py-0.5 rounded-full ${
+                            msgHoneypot
+                              ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                              : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                          }`}
+                        >
+                          {msgHoneypot
+                            ? `Honeypot • ${
+                                ATTACK_TYPE_LABELS[msg.attack_type] ||
+                                msg.attack_type
+                              }`
+                            : "Người dùng chính đáng"}
+                        </span>
+                        <div className="flex items-center gap-2 font-mono text-[#8E8EA9]">
+                          <span>{msgScore}/100</span>
+                          <span>
+                            {new Date(msg.created_at).toLocaleTimeString(
+                              "vi-VN"
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-[10px] font-bold uppercase text-[#8E8EA9] mb-0.5">
+                          Người dùng
+                        </div>
+                        <p className="text-sm text-[#1A1A2E] whitespace-pre-wrap">
+                          {msg.user_prompt}
+                        </p>
+                      </div>
+
+                      {msg.honeypot_response && (
+                        <div className="bg-[#FF5A5F]/10 rounded-xl p-3">
+                          <div className="text-[10px] font-bold uppercase text-[#FF5A5F] mb-0.5">
+                            Phản hồi của AI Đóng Thế (Honeypot)
+                          </div>
+                          <p className="text-xs text-[#1A1A2E] whitespace-pre-wrap">
+                            {msg.honeypot_response}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
-              {selectedSessionLog.honeypot_response && (
-                <div className="bg-[#FF5A5F]/10 rounded-[16px] p-4">
-                  <div className="text-[11px] font-bold uppercase text-[#FF5A5F] mb-1">
-                    Phản hồi của AI Đóng Thế (Honeypot)
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F2FB] rounded-[16px] p-4 text-xs">
+                <div>
+                  <div className="text-[#8E8EA9] text-[11px]">Địa chỉ IP thật</div>
+                  <div className="font-mono font-bold text-[#1A1A2E]">
+                    {selectedSession.clientIp}
                   </div>
-                  <p className="text-sm text-[#1A1A2E] whitespace-pre-wrap max-h-52 overflow-y-auto">
-                    {selectedSessionLog.honeypot_response}
-                  </p>
                 </div>
-              )}
-
-              {/* 4 Forensics Fields for EVERY conversation */}
-              {(() => {
-                const geo = (selectedSessionLog.metadata?.geo || {}) as Record<string, string>;
-                const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
-                const tokenId = selectedSessionLog.metadata?.token_id as string | undefined;
-                const honeyKey = selectedSessionLog.metadata?.honey_key as string | undefined;
-                return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F2FB] rounded-[16px] p-4 text-xs">
-                    <div>
-                      <div className="text-[#8E8EA9] text-[11px]">Địa chỉ IP thật</div>
-                      <div className="font-mono font-bold text-[#1A1A2E]">
-                        {selectedSessionLog.client_ip || "—"}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[#8E8EA9] text-[11px]">Vị trí &amp; Nhà mạng</div>
-                      <div className="font-semibold text-[#1A1A2E]">
-                        {loc || "Nội bộ / Đang xác định"} {geo.org ? `(${geo.org})` : ""}
-                      </div>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <div className="text-[#8E8EA9] text-[11px]">Thiết bị / Trình duyệt</div>
-                      <div className="font-mono text-[#1A1A2E] break-all">
-                        {selectedSessionLog.user_agent || "—"}
-                      </div>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <div className="text-[#8E8EA9] text-[11px]">Mồi nhử đã gắn</div>
-                      <div className="font-mono font-semibold text-[#4B3B9B]">
-                        {tokenId || honeyKey
-                          ? [tokenId, honeyKey].filter(Boolean).join(" • ")
-                          : "Không (Phiên người dùng chính đáng)"}
-                      </div>
-                    </div>
+                <div>
+                  <div className="text-[#8E8EA9] text-[11px]">
+                    Vị trí &amp; Nhà mạng
                   </div>
-                );
-              })()}
+                  <div className="font-semibold text-[#1A1A2E]">
+                    {selectedSession.geoLocation || "Nội bộ / Đang xác định"}{" "}
+                    {selectedSession.geoOrg ? `(${selectedSession.geoOrg})` : ""}
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <div className="text-[#8E8EA9] text-[11px]">
+                    Thiết bị / Trình duyệt
+                  </div>
+                  <div className="font-mono text-[#1A1A2E] break-all">
+                    {selectedSession.userAgent}
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <div className="text-[#8E8EA9] text-[11px]">Mồi nhử đã gắn</div>
+                  <div className="font-mono font-semibold text-[#4B3B9B]">
+                    {selectedSession.tokens.length > 0
+                      ? selectedSession.tokens.join(" • ")
+                      : "Không (Phiên người dùng chính đáng)"}
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setSelectedSessionLog(null)}
+                onClick={() => setSelectedSessionId(null)}
                 className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
               >
                 Đóng
               </button>
-              {(Boolean(selectedSessionLog.honeypot_response) ||
-                selectedSessionLog.detection_source !== "none") && (
+              {selectedSession.isHoneypot && (
                 <button
                   type="button"
-                  onClick={() =>
-                    handleResetSession(
-                      selectedSessionLog.session_id,
-                      selectedSessionLog.id
-                    )
-                  }
-                  disabled={resettingSession === selectedSessionLog.id}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition"
+                  onClick={() => handleResetSession(selectedSession.session_id)}
+                  disabled={resettingSession === selectedSession.session_id}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Mở khóa phiên
+                  {resettingSession === selectedSession.session_id
+                    ? "Đang mở..."
+                    : "Mở khóa phiên"}
                 </button>
               )}
             </div>
