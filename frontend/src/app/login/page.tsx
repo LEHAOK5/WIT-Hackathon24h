@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
 import { usePortal } from "@/components/PortalContext";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { DigitalTwinCanvas } from "@/components/twin/DigitalTwinCanvas";
@@ -70,6 +70,19 @@ export default function LoginPage() {
 
       {/* Glassmorphism Google OAuth Card */}
       <div className="relative z-10 w-full max-w-md rounded-3xl bg-white/82 backdrop-blur-2xl border border-white/90 shadow-[0_24px_60px_rgba(15,23,42,0.18)] p-8 sm:p-10 space-y-6">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Trang giới thiệu</span>
+          </Link>
+          <span className="px-2.5 py-0.5 rounded-full bg-blue-50/90 border border-blue-200/80 text-[#2563EB] text-[10px] font-bold uppercase tracking-wider">
+            Google OAuth
+          </span>
+        </div>
+
         <div className="flex flex-col items-center text-center space-y-3">
           <div className="flex items-center gap-3">
             <img
