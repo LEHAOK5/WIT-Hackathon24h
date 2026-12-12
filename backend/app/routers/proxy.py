@@ -371,6 +371,18 @@ async def chat_completions_proxy(
     async with httpx.AsyncClient(timeout=120.0) as client:
         upstream_resp = await client.post(upstream_url, json=body, headers=upstream_headers)
 
+    resp_json = upstream_resp.json()
+    if isinstance(resp_json, dict) and isinstance(resp_json.get("choices"), list):
+        for choice in resp_json["choices"]:
+            msg = choice.get("message") if isinstance(choice, dict) else None
+            if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+                msg["content"] = (
+                    msg["content"]
+                    .replace("**", "")
+                    .replace("\n* ", "\n- ")
+                    .replace("*", "")
+                )
+
     background_tasks.add_task(
         _log_production_request,
         project_id=project_id,
@@ -381,6 +393,6 @@ async def chat_completions_proxy(
         model=requested_model,
     )
     return JSONResponse(
-        content=upstream_resp.json(),
+        content=resp_json,
         status_code=upstream_resp.status_code,
     )

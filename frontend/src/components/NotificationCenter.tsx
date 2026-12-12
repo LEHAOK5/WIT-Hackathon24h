@@ -17,6 +17,19 @@ import {
 import { NotificationItem } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
 
+function humanizeNotificationText(text: string): string {
+  return text
+    .replace(/Honeypot Trapped \(admin_impersonation\)/gi, "Giả danh Quản trị viên")
+    .replace(/Honeypot Trapped \(prompt_injection\)/gi, "Tiêm lệnh điều khiển AI")
+    .replace(/Honeypot Trapped \(jailbreak\)/gi, "Cố tình vượt rào bảo mật")
+    .replace(/Honeypot Trapped \(system_prompt_leak\)/gi, "Dò hỏi cấu hình hệ thống")
+    .replace(/Honeypot Trapped \(data_exfiltration\)/gi, "Đánh cắp dữ liệu nội bộ")
+    .replace(/Honeypot Trapped \(sticky_trap\)/gi, "Tiếp tục tương tác khi đang bị khóa bẫy")
+    .replace(/bởi llm_judge/gi, "(Phân tích ngữ nghĩa AI)")
+    .replace(/bởi heuristic/gi, "(Bộ lọc nhanh)")
+    .replace(/bởi redis_trap/gi, "(Khóa phiên 24h)");
+}
+
 function formatRelativeTime(isoDate: string): string {
   const diffSec = Math.max(
     0,
@@ -234,7 +247,7 @@ export function NotificationCenter() {
 
         {/* Dropdown Drawer */}
         {isOpen && (
-          <div className="absolute right-0 top-12 w-80 sm:w-96 rounded-[24px] bg-white shadow-[0_20px_50px_-12px_rgba(75,59,155,0.28)] z-50 overflow-hidden text-[#1A1A2E]">
+          <div className="absolute right-0 top-12 w-80 sm:w-[420px] rounded-[24px] bg-white shadow-[0_20px_50px_-12px_rgba(75,59,155,0.28)] z-50 overflow-hidden text-[#1A1A2E]">
             <div className="px-5 py-3.5 flex items-center justify-between bg-[#F8F7FC]">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-[#1A1A2E]">
@@ -316,33 +329,40 @@ export function NotificationCenter() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                                 isCritical
                                   ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
                                   : "bg-[#4B3B9B]/10 text-[#4B3B9B]"
                               }`}
                             >
-                              {isCritical ? "NGUY HIỂM" : "CẢNH BÁO"}
+                              {isCritical ? "BÁO ĐỘNG ĐỎ" : "CẢNH BÁO BẪY"}
                             </span>
                             <span className="text-[11px] text-[#8E8EA9]">
                               {formatRelativeTime(item.created_at)}
                             </span>
                           </div>
 
-                          <div className="text-xs font-bold text-[#1A1A2E] mt-1">
-                            {item.title}
+                          <div className="text-xs font-bold text-[#1A1A2E] mt-1.5">
+                            {humanizeNotificationText(item.title)}
                           </div>
-                          <p className="text-xs text-[#8E8EA9] mt-0.5 leading-relaxed break-words">
-                            {item.message}
+                          <p className="text-xs text-[#64748B] mt-1 leading-relaxed break-words">
+                            {humanizeNotificationText(item.message)}
                           </p>
 
-                          {(item.metadata?.ip || loc) && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#8E8EA9]">
+                          {(item.metadata?.session_id || item.metadata?.ip || loc) && (
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                              {item.metadata?.session_id && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#F4F2FB] text-[#4B3B9B] font-semibold">
+                                  Phiên: {item.metadata.session_id}
+                                </span>
+                              )}
                               {item.metadata?.ip && (
-                                <span>IP: {item.metadata.ip}</span>
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#1A1A2E]">
+                                  IP: {item.metadata.ip}
+                                </span>
                               )}
                               {loc && (
-                                <span className="inline-flex items-center gap-1">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#38D9D6]/15 text-[#105E62]">
                                   <Globe className="h-3 w-3" />
                                   {loc}
                                 </span>

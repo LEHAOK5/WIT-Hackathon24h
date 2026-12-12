@@ -124,9 +124,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     .slice(0, 6);
 
   return (
-    <div className="min-h-screen bg-[#F2EFFA] p-2 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex items-stretch gap-4 lg:gap-5 max-w-[1600px] mx-auto">
-      {/* Floating Pill Mini Sidebar (Desktop) */}
-      <aside className="hidden lg:flex flex-col items-center justify-between py-5 px-2.5 w-[68px] rounded-full bg-[#4B3B9B] shadow-[0_20px_40px_-12px_rgba(75,59,155,0.45)] shrink-0 self-stretch">
+    <div className="min-h-screen bg-[#F2EFFA] p-2 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex items-start gap-4 lg:gap-5 max-w-[1600px] mx-auto">
+      {/* Floating Pill Mini Sidebar (Desktop Fixed/Sticky) */}
+      <aside className="hidden lg:flex lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] flex-col items-center justify-between py-5 px-2.5 w-[68px] rounded-full bg-[#4B3B9B] shadow-[0_20px_40px_-12px_rgba(75,59,155,0.45)] shrink-0">
         {/* Top Brand Dot */}
         <Link
           href="/"

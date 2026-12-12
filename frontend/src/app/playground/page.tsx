@@ -227,8 +227,8 @@ export default function PlaygroundPage() {
         </div>
       </div>
 
-      {/* 4-Field Config Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-[18px] bg-[#F8F7FC] p-4">
+      {/* 3-Field Config Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-[18px] bg-[#F8F7FC] p-4">
         <div>
           <label className="block text-[11px] font-semibold text-[#8E8EA9] mb-1">
             Dự án kiểm thử
@@ -265,18 +265,6 @@ export default function PlaygroundPage() {
 
         <div>
           <label className="block text-[11px] font-semibold text-[#8E8EA9] mb-1">
-            Model AI đang dùng
-          </label>
-          <input
-            type="text"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className="w-full bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
-          />
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-semibold text-[#8E8EA9] mb-1">
             Mã phiên chat (Session ID)
           </label>
           <input
@@ -303,8 +291,9 @@ export default function PlaygroundPage() {
               <Bot className="h-4 w-4 text-[#4B3B9B]" />
               Cửa sổ Chat mô phỏng người dùng
             </span>
-            <span className="text-[11px] font-mono text-[#4B3B9B] bg-[#F4F2FB] px-2.5 py-0.5 rounded-full font-semibold">
-              {model}
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#2ECC71] bg-[#2ECC71]/10 px-2.5 py-0.5 rounded-full font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71]" />
+              Trực tuyến
             </span>
           </div>
 
@@ -437,7 +426,7 @@ export default function PlaygroundPage() {
                       AN TOÀN — NGƯỜI DÙNG CHÍNH ĐÁNG
                     </div>
                     <p className="text-xs text-[#8E8EA9]">
-                      Hội thoại sạch, đang đi thẳng tới Gemini gốc.
+                      Hội thoại sạch, hệ thống đang phục vụ bình thường.
                     </p>
                   </div>
                 </>

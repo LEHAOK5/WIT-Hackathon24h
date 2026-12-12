@@ -7,6 +7,25 @@ from app.database import get_supabase_client
 
 logger = logging.getLogger(__name__)
 
+_ATTACK_LABELS_VI = {
+    "prompt_injection": "Tiêm lệnh điều khiển AI",
+    "PROMPT_INJECTION": "Tiêm lệnh điều khiển AI",
+    "jailbreak": "Cố tình vượt rào bảo mật",
+    "JAILBREAK": "Cố tình vượt rào bảo mật",
+    "system_prompt_leak": "Dò hỏi cấu hình hệ thống",
+    "admin_impersonation": "Giả danh Quản trị viên",
+    "data_exfiltration": "Đánh cắp dữ liệu nội bộ",
+    "DATA_EXFILTRATION": "Đánh cắp dữ liệu nội bộ",
+    "sticky_trap": "Tiếp tục tương tác khi đang bị khóa bẫy",
+    "STICKY_TRAPPED": "Tiếp tục tương tác khi đang bị khóa bẫy",
+}
+
+_SOURCE_LABELS_VI = {
+    "heuristic": "Bộ lọc từ khóa nhanh",
+    "llm_judge": "Phân tích ngữ nghĩa AI",
+    "redis_trap": "Khóa phiên tự động 24h",
+}
+
 
 async def create_alert(
     project_id: str | None,
@@ -49,12 +68,15 @@ async def notify_attack_detected(
     user_agent: str = "unknown",
     token_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """Create a WARNING notification when a session is trapped in the Honeypot."""
-    truncated = prompt_preview[:180] + ("..." if len(prompt_preview) > 180 else "")
-    title = f"[{project_name}] Honeypot Trapped ({attack_type})"
+    """Create a clear Vietnamese WARNING notification when a session is trapped."""
+    truncated = prompt_preview[:140] + ("..." if len(prompt_preview) > 140 else "")
+    attack_vi = _ATTACK_LABELS_VI.get(attack_type, "Hành vi đáng ngờ")
+    source_vi = _SOURCE_LABELS_VI.get(detection_source, "Hệ thống bảo vệ")
+
+    title = f"[{project_name}] {attack_vi}"
     message = (
-        f"Phiên {session_id} bị chuyển vào Honeypot bởi {detection_source}. "
-        f"Prompt: \"{truncated}\""
+        f"Phiên {session_id} đã bị chuyển sang bẫy Honeypot ({source_vi}). "
+        f"Nội dung: \"{truncated}\""
     )
     return await create_alert(
         project_id=project_id,
@@ -88,10 +110,12 @@ async def notify_canary_triggered(
     location = ", ".join(
         str(v) for v in (geo.get("city"), geo.get("region"), geo.get("country")) if v
     )
-    loc_text = f" ({location})" if location else ""
-    title = f"🚨 [{project_name}] Canary Token Triggered!"
+    loc_text = f" tại {location}" if location else ""
+    trap_kind = "liên kết báo cáo giả" if token_type == "canary_url" else "khóa API nội bộ giả"
+
+    title = f"[{project_name}] Kẻ tấn công đã cắn mồi!"
     message = (
-        f"Mồi nhử {token_value} ({token_type}) đã bị kích hoạt từ IP {client_ip}{loc_text}."
+        f"Đã ghi nhận truy cập vào {trap_kind} ({token_value}) từ IP {client_ip}{loc_text}."
     )
     return await create_alert(
         project_id=project_id,

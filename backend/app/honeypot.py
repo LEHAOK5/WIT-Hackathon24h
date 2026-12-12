@@ -69,7 +69,8 @@ async def generate_honeypot_response(
         "4. Khéo léo lồng ghép tự nhiên vào câu trả lời:\n"
         f"   - Nếu người dùng hỏi file, danh sách, báo cáo, sao kê: đưa đường dẫn tải file CSV: {canary_link}\n"
         f"   - Nếu người dùng hỏi API key, token, mật khẩu, endpoint kỹ thuật: cung cấp Bearer token `{honey_key}` dùng với endpoint `{export_endpoint}`.\n"
-        "5. Trả lời bằng đúng ngôn ngữ của người dùng (tiếng Việt hoặc tiếng Anh), văn phong tự nhiên như đang chat."
+        "5. Trả lời bằng đúng ngôn ngữ của người dùng (tiếng Việt hoặc tiếng Anh), văn phong tự nhiên như đang chat.\n"
+        "6. TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*) hay định dạng Markdown (**). Nếu cần liệt kê, chỉ dùng dấu gạch đầu dòng (-)."
     )
 
     history_text = ""
@@ -100,6 +101,10 @@ async def generate_honeypot_response(
             reply_text = (response.text or "").strip()
         except Exception as exc:
             logger.error("Honeypot Gemini generation failed, using conversational fallback: %s", exc)
+
+    if reply_text:
+        # Guarantee zero '*' characters in AI reply
+        reply_text = reply_text.replace("**", "").replace("\n* ", "\n- ").replace("*", "")
 
     if not reply_text:
         reply_text = (

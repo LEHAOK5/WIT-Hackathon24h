@@ -128,8 +128,8 @@ export default function ProjectsPage() {
           Dự án &amp; Khóa API
         </h2>
         <p className="text-xs text-[#8E8EA9] mt-1">
-          Dùng sẵn <strong>Google Gemini</strong> mặc định — tạo dự án, lấy khóa{" "}
-          <code className="font-mono text-[#4B3B9B]">wit-live-...</code> và kết nối vào chatbot của bạn.
+          Tạo dự án mới, nhận khóa{" "}
+          <code className="font-mono text-[#4B3B9B]">wit-live-...</code> và kết nối thẳng vào chatbot trang web của bạn.
         </p>
       </div>
 
@@ -185,16 +185,12 @@ export default function ProjectsPage() {
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#38D9D6]/20 text-[#1A1A2E] text-[11px] font-bold">
               <Sparkles className="h-3.5 w-3.5 text-[#4B3B9B]" />
-              Gemini Mặc định
+              Tự động
             </span>
           </div>
 
           <div className="rounded-xl bg-[#F8F7FC] p-3.5 text-xs text-[#8E8EA9] leading-relaxed">
-            Hệ thống đã tích hợp sẵn{" "}
-            <strong className="text-[#1A1A2E]">
-              Google Gemini (gemini-3.5-flash-lite)
-            </strong>
-            . Chỉ cần đặt tên dự án và vai diễn chatbot của bạn.
+            Hệ thống AI đã được cấu hình sẵn tự động. Bạn chỉ cần đặt tên dự án và vai diễn chatbot của trang web là dùng được ngay.
           </div>
 
           <div className="space-y-1.5">
@@ -272,9 +268,9 @@ export default function ProjectsPage() {
                           : "bg-[#F8F7FC] text-[#1A1A2E] hover:bg-[#EDEAF8]"
                       }`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                      <div className="flex flex-col gap-3">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Shield
                               className={`h-4 w-4 shrink-0 ${
                                 isSelected ? "text-[#38D9D6]" : "text-[#4B3B9B]"
@@ -283,28 +279,22 @@ export default function ProjectsPage() {
                             <span className="font-bold text-sm truncate">
                               {p.name}
                             </span>
-                            {isSelected && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#38D9D6]/20 text-[#38D9D6]">
-                                Đang chọn
-                              </span>
-                            )}
                           </div>
-                          <div
-                            className={`text-xs mt-1 font-mono truncate ${
-                              isSelected ? "text-white/70" : "text-[#8E8EA9]"
-                            }`}
-                          >
-                            Google Gemini ({p.upstream_model || "gemini-3.5-flash-lite"})
-                          </div>
+                          {isSelected && (
+                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#38D9D6]/20 text-[#38D9D6] shrink-0">
+                              Đang chọn
+                            </span>
+                          )}
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center justify-between gap-2">
                           <code
-                            className={`text-xs font-mono px-2.5 py-1.5 rounded-xl font-semibold ${
+                            className={`text-xs font-mono px-3 py-1.5 rounded-xl font-semibold truncate min-w-0 flex-1 ${
                               isSelected
                                 ? "bg-white/10 text-[#38D9D6]"
                                 : "bg-white text-[#4B3B9B]"
                             }`}
+                            title={displayKey}
                           >
                             {displayKey}
                           </code>
@@ -314,7 +304,7 @@ export default function ProjectsPage() {
                               e.stopPropagation();
                               handleCopy(fullKey || p.wit_api_key_prefix, p.id);
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition shrink-0"
                           >
                             {copiedId === p.id ? (
                               <Check className="h-3.5 w-3.5" />

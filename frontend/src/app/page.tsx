@@ -443,13 +443,11 @@ function CommandCenterInner() {
                       )}
 
                       <div className="relative z-10 flex items-center justify-between">
-                        {/* White status toggle pill */}
-                        <div className="w-9 h-5 rounded-full bg-white/20 p-0.5 flex items-center justify-end">
-                          <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
-                        </div>
-                        <span className="text-[11px] font-mono text-[#38D9D6] font-semibold">
-                          {p.upstream_model || "gemini-3.5-flash-lite"}
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#38D9D6]">
+                          <span className="w-2 h-2 rounded-full bg-[#38D9D6]" />
+                          Đang bảo vệ
                         </span>
+                        <ShieldCheck className="h-4 w-4 text-white/70" />
                       </div>
 
                       <div className="relative z-10 mt-5">
