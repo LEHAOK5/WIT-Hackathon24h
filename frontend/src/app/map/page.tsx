@@ -53,16 +53,26 @@ function projectLatLonToSvg(loc?: string): { x: number; y: number } {
 }
 
 export default function AttackerMapPage() {
-  const { projects } = usePortal();
+  const { projects, selectedProjectId, setSelectedProjectId } = usePortal();
   const [allCanaries, setAllCanaries] = useState<EnrichedCanary[]>([]);
   const [allLogs, setAllLogs] = useState<EnrichedLog[]>([]);
-  const [filterProjectId, setFilterProjectId] = useState<string>("all");
+  const [filterProjectId, setFilterProjectId] = useState<string>(
+    selectedProjectId || "all"
+  );
   const [selectedHitId, setSelectedHitId] = useState<string | null>(null);
   const [conversationModalHit, setConversationModalHit] =
     useState<EnrichedCanary | null>(null);
   const [resettingSession, setResettingSession] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [lastUpdated, setLastUpdated] = useState<string>("");
+
+  // Sync map filter whenever the user switches project in the Header
+  useEffect(() => {
+    if (selectedProjectId) {
+      setFilterProjectId(selectedProjectId);
+      setSelectedHitId(null);
+    }
+  }, [selectedProjectId]);
 
   const loadAllData = useCallback(async () => {
     if (projects.length === 0) {
@@ -125,25 +135,33 @@ export default function AttackerMapPage() {
     });
   }, [allCanaries, filterProjectId]);
 
-  // Cluster markers by coordinates so overlapping labels NEVER stack
+  // Spread markers that share the same GeoIP coordinates into distinct non-overlapping spots
   const mapClusters = useMemo<MapCluster[]>(() => {
-    const groups: Record<string, MapCluster> = {};
-    for (const hit of filteredTriggered) {
-      const { x, y } = projectLatLonToSvg(hit.geo_info?.loc);
-      const bucketKey = `${Math.round(x / 12)}_${Math.round(y / 12)}`;
-      if (!groups[bucketKey]) {
-        groups[bucketKey] = {
-          key: bucketKey,
-          x,
-          y,
-          hits: [hit],
-          primary: hit,
-        };
-      } else {
-        groups[bucketKey].hits.push(hit);
+    const coordCounts: Record<string, number> = {};
+    return filteredTriggered.map((hit) => {
+      const base = projectLatLonToSvg(hit.geo_info?.loc);
+      const bucket = `${Math.round(base.x / 10)}_${Math.round(base.y / 10)}`;
+      const idx = coordCounts[bucket] || 0;
+      coordCounts[bucket] = idx + 1;
+
+      let x = base.x;
+      let y = base.y;
+      if (idx > 0) {
+        // Golden-angle spiral spread so multiple hits never sit on the exact same spot
+        const angle = idx * 2.39996;
+        const radius = 42 + Math.floor((idx - 1) / 3) * 30;
+        x = Math.max(48, Math.min(540, base.x + Math.cos(angle) * radius * 1.3));
+        y = Math.max(32, Math.min(248, base.y + Math.sin(angle) * radius * 0.85));
       }
-    }
-    return Object.values(groups);
+
+      return {
+        key: hit.id,
+        x,
+        y,
+        hits: [hit],
+        primary: hit,
+      };
+    });
   }, [filteredTriggered]);
 
   const selectedHit = useMemo(
@@ -205,7 +223,14 @@ export default function AttackerMapPage() {
 
           <select
             value={filterProjectId}
-            onChange={(e) => setFilterProjectId(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFilterProjectId(val);
+              setSelectedHitId(null);
+              if (val !== "all") {
+                setSelectedProjectId(val);
+              }
+            }}
             className="bg-white rounded-xl px-3.5 py-2 text-xs font-semibold text-[#1A1A2E] shadow-[0_6px_18px_-6px_rgba(75,59,155,0.18)] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
           >
             <option value="all">Tất cả Dự án ({projects.length})</option>
@@ -290,14 +315,14 @@ export default function AttackerMapPage() {
                 (h) => h.id === selectedHit?.id
               );
               const labelText =
-                cluster.hits.length > 1
-                  ? `${cluster.primary.triggered_ip || "Khu vực"} (${cluster.hits.length})`
-                  : cluster.primary.triggered_ip || cluster.primary.token_value;
-              const pillWidth = Math.max(96, labelText.length * 6.5 + 16);
+                cluster.primary.triggered_ip ||
+                cluster.primary.session_id ||
+                cluster.primary.token_value;
+              const pillWidth = Math.max(92, labelText.length * 6.4 + 16);
               const pillX =
-                cluster.x + 14 + pillWidth > 592
-                  ? cluster.x - 14 - pillWidth
-                  : cluster.x + 14;
+                cluster.x + 12 + pillWidth > 592
+                  ? cluster.x - 12 - pillWidth
+                  : cluster.x + 12;
 
               return (
                 <g
