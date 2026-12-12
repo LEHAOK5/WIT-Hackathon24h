@@ -2,21 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-primary: #365dff;
+  --color-primary-hover: #2a4ad6;
+  --color-primary-light: #eef2ff;
+  --color-accent: #ff7a1a;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f8fafc;
+  --color-border: #e2e8f0;
+  --color-text-heading: #0f172a;
+  --color-text-body: #475569;
+  --color-text-muted: #94a3b8;
+}
+
+[data-theme="dark"] {
+  --color-primary: #5b7bff;
+  --color-primary-hover: #365dff;
+  --color-primary-light: rgba(54, 93, 255, 0.16);
+  --color-accent: #ff8c3a;
+  --color-surface: #0b1120;
+  --color-surface-alt: #111a2e;
+  --color-border: #1e293b;
+  --color-text-heading: #f8fafc;
+  --color-text-body: #cbd5e1;
+  --color-text-muted: #64748b;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   html,
   body {
-    background-color: #ffffff;
-    color: #0f172a;
+    background-color: var(--color-surface);
+    color: var(--color-text-heading);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
   }
 }
 
 .corporate-canvas-bg {
-  background-color: #f8fafc;
+  background-color: var(--color-surface-alt);
 }
 
 /* Custom sleek scrollbar */
@@ -26,7 +54,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #f8fafc;
+  background: var(--color-surface-alt);
 }
 
 ::-webkit-scrollbar-thumb {
@@ -35,11 +63,11 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2563eb;
+  background: var(--color-primary);
 }
 
 /* =========================================================
-   60fps Hardware-Accelerated Tech Animations
+   60fps Hardware-Accelerated Animations
    ========================================================= */
 
 @keyframes orb-drift-1 {
@@ -115,6 +143,15 @@
   }
 }
 
+@keyframes marquee-scroll-reverse {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes svg-dash-flow {
   0% {
     stroke-dashoffset: 48;
@@ -140,18 +177,6 @@
   to {
     transform: rotate(0deg);
   }
-}
-
-.animate-orbit-slow {
-  animation: orbit-spin-slow 48s linear infinite;
-  transform-origin: center;
-  will-change: transform;
-}
-
-.animate-orbit-reverse {
-  animation: orbit-spin-reverse 64s linear infinite;
-  transform-origin: center;
-  will-change: transform;
 }
 
 .animate-orb-1 {
@@ -182,16 +207,36 @@
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marquee-scroll 28s linear infinite;
+  animation: marquee-scroll 30s linear infinite;
   will-change: transform;
 }
 
-.marquee-wrapper:hover .animate-marquee {
+.animate-marquee-reverse {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll-reverse 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee-wrapper:hover .animate-marquee,
+.marquee-wrapper:hover .animate-marquee-reverse {
   animation-play-state: paused;
 }
 
 .animate-svg-dash {
   animation: svg-dash-flow 1.4s linear infinite;
+}
+
+.animate-orbit-slow {
+  animation: orbit-spin-slow 48s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-orbit-reverse {
+  animation: orbit-spin-reverse 64s linear infinite;
+  transform-origin: center;
+  will-change: transform;
 }
 
 /* CTA Button Hover Sheen */
@@ -237,12 +282,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-orb-1,
   .animate-orb-2,
   .animate-orb-3,
   .animate-beam-h,
   .animate-beam-v,
   .animate-marquee,
+  .animate-marquee-reverse,
   .animate-svg-dash,
   .animate-orbit-slow,
   .animate-orbit-reverse,
