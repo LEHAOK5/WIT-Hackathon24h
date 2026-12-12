@@ -259,12 +259,12 @@ function CommandCenterInner() {
     return () => clearInterval(interval);
   }, [selectedProjectId, loadTelemetry]);
 
-  const handleResetSession = async (sessionId: string) => {
+  const handleResetSession = async (sessionId: string, logId?: string) => {
     if (!selectedProjectId) return;
-    setResettingSession(sessionId);
+    setResettingSession(logId || sessionId);
     setResetFeedback(null);
     try {
-      await resetSession(selectedProjectId, sessionId);
+      await resetSession(selectedProjectId, sessionId, logId);
       setResetFeedback(
         `Đã mở khóa phiên "${sessionId}" — chuyển về Người dùng chính đáng.`
       );
@@ -602,17 +602,16 @@ function CommandCenterInner() {
                                   type="button"
                                   onClick={() =>
                                     handleResetSession(
-                                      highlightedLog.session_id
+                                      highlightedLog.session_id,
+                                      highlightedLog.id
                                     )
                                   }
                                   disabled={
-                                    resettingSession ===
-                                    highlightedLog.session_id
+                                    resettingSession === highlightedLog.id
                                   }
                                   className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
                                 >
-                                  {resettingSession ===
-                                  highlightedLog.session_id
+                                  {resettingSession === highlightedLog.id
                                     ? "Đang mở..."
                                     : "Mở khóa phiên"}
                                 </button>
@@ -691,12 +690,12 @@ function CommandCenterInner() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleResetSession(log.session_id)
+                                  handleResetSession(log.session_id, log.id)
                                 }
-                                disabled={resettingSession === log.session_id}
+                                disabled={resettingSession === log.id}
                                 className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
                               >
-                                {resettingSession === log.session_id
+                                {resettingSession === log.id
                                   ? "Đang mở..."
                                   : "Mở khóa phiên"}
                               </button>
@@ -961,12 +960,12 @@ function CommandCenterInner() {
                       {isHoneypot && (
                         <button
                           type="button"
-                          onClick={() => handleResetSession(log.session_id)}
-                          disabled={resettingSession === log.session_id}
+                          onClick={() => handleResetSession(log.session_id, log.id)}
+                          disabled={resettingSession === log.id}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition disabled:opacity-50"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          {resettingSession === log.session_id
+                          {resettingSession === log.id
                             ? "Đang mở..."
                             : "Mở khóa"}
                         </button>
@@ -1161,9 +1160,12 @@ function CommandCenterInner() {
                 <button
                   type="button"
                   onClick={() =>
-                    handleResetSession(selectedSessionLog.session_id)
+                    handleResetSession(
+                      selectedSessionLog.session_id,
+                      selectedSessionLog.id
+                    )
                   }
-                  disabled={resettingSession === selectedSessionLog.session_id}
+                  disabled={resettingSession === selectedSessionLog.id}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />

@@ -119,12 +119,14 @@ export async function fetchProjectCanaries(
 
 export async function resetSession(
   projectId: string,
-  sessionId: string
+  sessionId: string,
+  logId?: string
 ): Promise<{ status: string; deleted_keys: number }> {
+  const qs = logId ? `?log_id=${encodeURIComponent(logId)}` : "";
   return requestJson<{ status: string; deleted_keys: number }>(
     `/admin/sessions/${encodeURIComponent(projectId)}/${encodeURIComponent(
       sessionId
-    )}`,
+    )}${qs}`,
     { method: "DELETE" }
   );
 }

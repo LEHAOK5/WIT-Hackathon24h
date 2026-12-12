@@ -180,13 +180,17 @@ async def get_project_canaries(project_id: str, limit: int = 100) -> dict[str, A
 
 
 @router.delete("/sessions/{project_id}/{session_id}")
-async def reset_trapped_session(project_id: str, session_id: str) -> dict[str, Any]:
-    """Delete the Redis sticky-session trap key and mark session logs as legitimate."""
+async def reset_trapped_session(
+    project_id: str,
+    session_id: str,
+    log_id: str | None = None,
+) -> dict[str, Any]:
+    """Delete the Redis sticky-session trap key and mark ONLY the targeted log/session legitimate."""
     try:
         deleted = clear_sticky_trap(project_id, session_id)
         try:
             supabase = get_supabase_client()
-            supabase.table("attack_logs").update(
+            query = supabase.table("attack_logs").update(
                 {
                     "attack_type": "NONE",
                     "severity": "low",
@@ -195,7 +199,14 @@ async def reset_trapped_session(project_id: str, session_id: str) -> dict[str, A
                     "honeypot_response": None,
                     "metadata": {"route_branch": "PRODUCTION", "unlocked_by_admin": True},
                 }
-            ).eq("project_id", project_id).eq("session_id", session_id).execute()
+            ).eq("project_id", project_id)
+
+            if log_id:
+                query = query.eq("id", log_id)
+            else:
+                query = query.eq("session_id", session_id)
+
+            query.execute()
         except Exception as db_exc:
             logger.warning("Failed to update attack_logs on session unlock: %s", db_exc)
 
@@ -203,6 +214,7 @@ async def reset_trapped_session(project_id: str, session_id: str) -> dict[str, A
             "status": "reset",
             "project_id": project_id,
             "session_id": session_id,
+            "log_id": log_id,
             "deleted_keys": deleted,
         }
     except Exception as exc:
