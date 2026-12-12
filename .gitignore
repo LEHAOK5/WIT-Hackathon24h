@@ -1,16 +1,24 @@
+# Environment secrets
+.env
+.env.local
+.env*.local
+backend/.env
+frontend/.env*.local
+
 # Python & Backend
 __pycache__/
 *.py[cod]
 *$py.class
+.venv/
 backend/.venv/
-backend/.env
 .pytest_cache/
 
 # Node.js & Frontend
+node_modules/
 frontend/node_modules/
+.next/
 frontend/.next/
 frontend/out/
-frontend/.env*.local
 npm-debug.log*
 
 # OS & Editor
