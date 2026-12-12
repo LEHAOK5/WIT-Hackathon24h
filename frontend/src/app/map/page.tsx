@@ -5,22 +5,40 @@ import {
   Crosshair,
   Globe,
   MapPin,
+  MessageSquareText,
   Radar,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   Siren,
+  X,
 } from "lucide-react";
-import { fetchProjectCanaries } from "@/lib/api";
-import { CanaryToken } from "@/lib/types";
+import {
+  fetchProjectCanaries,
+  fetchProjectLogs,
+  resetSession,
+} from "@/lib/api";
+import { AttackLog, CanaryToken } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
 
 interface EnrichedCanary extends CanaryToken {
   projectName: string;
 }
 
+interface EnrichedLog extends AttackLog {
+  projectName: string;
+}
+
+interface MapCluster {
+  key: string;
+  x: number;
+  y: number;
+  hits: EnrichedCanary[];
+  primary: EnrichedCanary;
+}
+
 function projectLatLonToSvg(loc?: string): { x: number; y: number } {
   if (!loc || !loc.includes(",")) {
-    // Default Vietnam / SEA coordinates (approx 16N, 106E)
     return { x: 475, y: 155 };
   }
   const [latStr, lonStr] = loc.split(",");
@@ -29,44 +47,60 @@ function projectLatLonToSvg(loc?: string): { x: number; y: number } {
   if (Number.isNaN(lat) || Number.isNaN(lon)) {
     return { x: 475, y: 155 };
   }
-  // Equirectangular projection onto 600x280 viewBox
-  const x = Math.max(24, Math.min(576, ((lon + 180) / 360) * 600));
-  const y = Math.max(24, Math.min(256, ((90 - lat) / 180) * 280));
+  const x = Math.max(36, Math.min(540, ((lon + 180) / 360) * 600));
+  const y = Math.max(30, Math.min(250, ((90 - lat) / 180) * 280));
   return { x, y };
 }
 
 export default function AttackerMapPage() {
   const { projects } = usePortal();
   const [allCanaries, setAllCanaries] = useState<EnrichedCanary[]>([]);
+  const [allLogs, setAllLogs] = useState<EnrichedLog[]>([]);
   const [filterProjectId, setFilterProjectId] = useState<string>("all");
   const [selectedHitId, setSelectedHitId] = useState<string | null>(null);
+  const [conversationModalHit, setConversationModalHit] =
+    useState<EnrichedCanary | null>(null);
+  const [resettingSession, setResettingSession] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [lastUpdated, setLastUpdated] = useState<string>("");
 
-  const loadAllCanaries = useCallback(async () => {
+  const loadAllData = useCallback(async () => {
     if (projects.length === 0) {
       setAllCanaries([]);
+      setAllLogs([]);
       setLoading(false);
       return;
     }
     try {
       const results = await Promise.all(
         projects.map(async (proj) => {
-          const list = await fetchProjectCanaries(proj.id);
-          return list.map((c) => ({
-            ...c,
-            projectName: proj.name,
-          }));
+          const [canaryList, logList] = await Promise.all([
+            fetchProjectCanaries(proj.id),
+            fetchProjectLogs(proj.id),
+          ]);
+          return {
+            canaries: canaryList.map((c) => ({ ...c, projectName: proj.name })),
+            logs: logList.map((l) => ({ ...l, projectName: proj.name })),
+          };
         })
       );
-      const merged = results
-        .flat()
+
+      const mergedCanaries = results
+        .flatMap((r) => r.canaries)
         .sort(
           (a, b) =>
             new Date(b.last_triggered_at || b.created_at).getTime() -
             new Date(a.last_triggered_at || a.created_at).getTime()
         );
-      setAllCanaries(merged);
+      const mergedLogs = results
+        .flatMap((r) => r.logs)
+        .sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+
+      setAllCanaries(mergedCanaries);
+      setAllLogs(mergedLogs);
       setLastUpdated(new Date().toLocaleTimeString("vi-VN"));
     } catch {
       // Ignore transient errors
@@ -76,10 +110,10 @@ export default function AttackerMapPage() {
   }, [projects]);
 
   useEffect(() => {
-    loadAllCanaries();
-    const timer = setInterval(loadAllCanaries, 3000);
+    loadAllData();
+    const timer = setInterval(loadAllData, 3000);
     return () => clearInterval(timer);
-  }, [loadAllCanaries]);
+  }, [loadAllData]);
 
   const filteredTriggered = useMemo(() => {
     return allCanaries.filter((c) => {
@@ -91,12 +125,62 @@ export default function AttackerMapPage() {
     });
   }, [allCanaries, filterProjectId]);
 
+  // Cluster markers by coordinates so overlapping labels NEVER stack
+  const mapClusters = useMemo<MapCluster[]>(() => {
+    const groups: Record<string, MapCluster> = {};
+    for (const hit of filteredTriggered) {
+      const { x, y } = projectLatLonToSvg(hit.geo_info?.loc);
+      const bucketKey = `${Math.round(x / 12)}_${Math.round(y / 12)}`;
+      if (!groups[bucketKey]) {
+        groups[bucketKey] = {
+          key: bucketKey,
+          x,
+          y,
+          hits: [hit],
+          primary: hit,
+        };
+      } else {
+        groups[bucketKey].hits.push(hit);
+      }
+    }
+    return Object.values(groups);
+  }, [filteredTriggered]);
+
   const selectedHit = useMemo(
     () =>
       filteredTriggered.find((c) => c.id === selectedHitId) ||
       filteredTriggered[0] ||
       null,
     [filteredTriggered, selectedHitId]
+  );
+
+  const getSessionConversation = useCallback(
+    (hit: EnrichedCanary | null): EnrichedLog[] => {
+      if (!hit || !hit.session_id) return [];
+      return allLogs.filter(
+        (l) =>
+          l.project_id === hit.project_id && l.session_id === hit.session_id
+      );
+    },
+    [allLogs]
+  );
+
+  const handleResetSession = async (projectId: string, sessionId: string) => {
+    setResettingSession(sessionId);
+    try {
+      await resetSession(projectId, sessionId);
+      await loadAllData();
+      setConversationModalHit(null);
+    } catch {
+      // Ignore
+    } finally {
+      setResettingSession(null);
+    }
+  };
+
+  const modalConversation = useMemo(
+    () => getSessionConversation(conversationModalHit),
+    [conversationModalHit, getSessionConversation]
   );
 
   return (
@@ -109,7 +193,7 @@ export default function AttackerMapPage() {
             Bản đồ Quét Vị trí Kẻ Tấn Công
           </h2>
           <p className="text-xs text-[#8E8EA9] mt-1">
-            Tổng hợp toàn bộ dấu vết IP, vị trí địa lý và thiết bị khi kẻ xấu kích hoạt mồi nhử trên tất cả dự án.
+            Tổng hợp vị trí GeoIP, IP thật và chi tiết cuộc hội thoại của từng phiên cắn mồi.
           </p>
         </div>
 
@@ -136,17 +220,15 @@ export default function AttackerMapPage() {
 
       {/* 3D Radar Map Card */}
       <div className="rounded-[22px] bg-gradient-to-br from-[#1E1B4B] via-[#23235B] to-[#312E81] p-5 sm:p-6 text-white shadow-[0_20px_44px_-12px_rgba(30,27,75,0.45)] border border-white/10 relative overflow-hidden">
-        <div className="flex items-center justify-between mb-4 relative z-10">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 relative z-10">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
               <Crosshair className="h-4 w-4 text-[#38D9D6]" />
             </span>
             <div>
-              <div className="text-sm font-bold">
-                Radar Định Vị Trực Tuyến
-              </div>
+              <div className="text-sm font-bold">Radar Định Vị Trực Tuyến</div>
               <div className="text-[11px] text-white/65 tabular-nums">
-                Phát hiện {filteredTriggered.length} điểm truy cập mồi nhử
+                {mapClusters.length} cụm tọa độ • {filteredTriggered.length} lượt cắn mồi
               </div>
             </div>
           </div>
@@ -157,14 +239,13 @@ export default function AttackerMapPage() {
           </span>
         </div>
 
-        {/* SVG World Grid & Attack Beacons */}
-        <div className="relative rounded-2xl bg-[#141236]/70 border border-white/10 overflow-hidden">
+        {/* SVG World Grid & Clustered Attack Beacons */}
+        <div className="relative rounded-2xl bg-[#141236]/75 border border-white/10 overflow-hidden">
           <svg
             viewBox="0 0 600 280"
             className="w-full h-64 sm:h-72"
             aria-label="Bản đồ quét vị trí kẻ tấn công"
           >
-            {/* Grid lines */}
             {[70, 140, 210].map((y) => (
               <line
                 key={y}
@@ -188,13 +269,9 @@ export default function AttackerMapPage() {
               />
             ))}
 
-            {/* Stylized continent dot clusters */}
             {[
-              // Americas
               [110, 85], [130, 75], [150, 95], [125, 115], [160, 130], [175, 175], [190, 200], [180, 225],
-              // Europe & Africa
               [290, 68], [310, 62], [330, 74], [305, 92], [315, 135], [335, 160], [325, 195], [340, 215],
-              // Asia & SEA & Australia
               [380, 72], [415, 68], [450, 78], [485, 86], [435, 110], [465, 130], [475, 155], [495, 170], [510, 215], [530, 220],
             ].map(([cx, cy], i) => (
               <circle
@@ -207,47 +284,72 @@ export default function AttackerMapPage() {
               />
             ))}
 
-            {/* Plot each triggered canary */}
-            {filteredTriggered.map((hit) => {
-              const { x, y } = projectLatLonToSvg(hit.geo_info?.loc);
-              const isSelected = selectedHit?.id === hit.id;
+            {/* Clustered Beacons — zero overlapping text */}
+            {mapClusters.map((cluster) => {
+              const isSelected = cluster.hits.some(
+                (h) => h.id === selectedHit?.id
+              );
+              const labelText =
+                cluster.hits.length > 1
+                  ? `${cluster.primary.triggered_ip || "Khu vực"} (${cluster.hits.length})`
+                  : cluster.primary.triggered_ip || cluster.primary.token_value;
+              const pillWidth = Math.max(96, labelText.length * 6.5 + 16);
+              const pillX =
+                cluster.x + 14 + pillWidth > 592
+                  ? cluster.x - 14 - pillWidth
+                  : cluster.x + 14;
+
               return (
                 <g
-                  key={hit.id}
-                  onClick={() => setSelectedHitId(hit.id)}
+                  key={cluster.key}
+                  onClick={() => setSelectedHitId(cluster.primary.id)}
                   className="cursor-pointer"
                 >
                   <circle
-                    cx={x}
-                    cy={y}
-                    r={isSelected ? "18" : "12"}
+                    cx={cluster.x}
+                    cy={cluster.y}
+                    r={isSelected ? "18" : "13"}
                     fill="#FF5A5F"
                     fillOpacity="0.22"
                     className="animate-ping"
                   />
                   <circle
-                    cx={x}
-                    cy={y}
+                    cx={cluster.x}
+                    cy={cluster.y}
                     r={isSelected ? "11" : "8"}
                     fill="none"
                     stroke={isSelected ? "#38D9D6" : "#FF5A5F"}
-                    strokeWidth="1.5"
+                    strokeWidth="1.8"
                   />
                   <circle
-                    cx={x}
-                    cy={y}
+                    cx={cluster.x}
+                    cy={cluster.y}
                     r="5"
                     fill={isSelected ? "#38D9D6" : "#FF5A5F"}
                   />
+
+                  {/* Clean Pill Label */}
+                  <rect
+                    x={pillX}
+                    y={cluster.y - 11}
+                    width={pillWidth}
+                    height="22"
+                    rx="11"
+                    fill={isSelected ? "#38D9D6" : "#1E1B4B"}
+                    fillOpacity="0.92"
+                    stroke="rgba(255,255,255,0.22)"
+                    strokeWidth="1"
+                  />
                   <text
-                    x={x + 10}
-                    y={y + 4}
-                    fill="#FFFFFF"
+                    x={pillX + pillWidth / 2}
+                    y={cluster.y + 3.5}
+                    textAnchor="middle"
+                    fill={isSelected ? "#141236" : "#FFFFFF"}
                     fontSize="10"
+                    fontWeight="700"
                     fontFamily="monospace"
-                    opacity="0.9"
                   >
-                    {hit.triggered_ip || hit.token_value}
+                    {labelText}
                   </text>
                 </g>
               );
@@ -255,51 +357,65 @@ export default function AttackerMapPage() {
           </svg>
         </div>
 
-        {/* Selected Beacon Details Bar */}
+        {/* Selected Beacon Details Bar + View Conversation Button */}
         {selectedHit && (
-          <div className="mt-4 rounded-2xl bg-white/10 backdrop-blur-md p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div>
-              <div className="text-white/60 text-[11px]">Dự án / Phiên</div>
-              <div className="font-bold text-white truncate">
-                {selectedHit.projectName}
+          <div className="mt-4 rounded-2xl bg-white/10 backdrop-blur-md p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+              <div>
+                <div className="text-white/60 text-[11px]">Dự án / Phiên</div>
+                <div className="font-bold text-white truncate">
+                  {selectedHit.projectName}
+                </div>
+                <div className="font-mono text-[#38D9D6] truncate">
+                  {selectedHit.session_id || "—"}
+                </div>
               </div>
-              <div className="font-mono text-[#38D9D6] truncate">
-                {selectedHit.session_id || "—"}
+              <div>
+                <div className="text-white/60 text-[11px]">Địa chỉ IP thật</div>
+                <div className="font-mono font-bold text-[#FF5A5F]">
+                  {selectedHit.triggered_ip || "—"}
+                </div>
+                <div className="text-white/70 truncate">
+                  {selectedHit.geo_info?.org || "Không rõ nhà mạng"}
+                </div>
+              </div>
+              <div>
+                <div className="text-white/60 text-[11px]">Vị trí GeoIP</div>
+                <div className="font-semibold text-white">
+                  {[
+                    selectedHit.geo_info?.city,
+                    selectedHit.geo_info?.region,
+                    selectedHit.geo_info?.country,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "Đang xác định"}
+                </div>
+                <div className="font-mono text-white/60">
+                  Tọa độ: {selectedHit.geo_info?.loc || "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-white/60 text-[11px]">Thiết bị &amp; Mồi nhử</div>
+                <div
+                  className="text-white truncate"
+                  title={selectedHit.triggered_user_agent || ""}
+                >
+                  {selectedHit.triggered_user_agent || "—"}
+                </div>
+                <div className="font-mono text-white/60 truncate">
+                  Mồi: {selectedHit.token_value}
+                </div>
               </div>
             </div>
-            <div>
-              <div className="text-white/60 text-[11px]">Địa chỉ IP thật</div>
-              <div className="font-mono font-bold text-[#FF5A5F]">
-                {selectedHit.triggered_ip || "—"}
-              </div>
-              <div className="text-white/70 truncate">
-                {selectedHit.geo_info?.org || "Không rõ nhà mạng"}
-              </div>
-            </div>
-            <div>
-              <div className="text-white/60 text-[11px]">Vị trí GeoIP</div>
-              <div className="font-semibold text-white">
-                {[
-                  selectedHit.geo_info?.city,
-                  selectedHit.geo_info?.region,
-                  selectedHit.geo_info?.country,
-                ]
-                  .filter(Boolean)
-                  .join(", ") || "Đang xác định"}
-              </div>
-              <div className="font-mono text-white/60">
-                Tọa độ: {selectedHit.geo_info?.loc || "—"}
-              </div>
-            </div>
-            <div>
-              <div className="text-white/60 text-[11px]">Thiết bị &amp; Mồi nhử</div>
-              <div className="text-white truncate" title={selectedHit.triggered_user_agent || ""}>
-                {selectedHit.triggered_user_agent || "—"}
-              </div>
-              <div className="font-mono text-white/60 truncate">
-                Mồi: {selectedHit.token_value}
-              </div>
-            </div>
+
+            <button
+              type="button"
+              onClick={() => setConversationModalHit(selectedHit)}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#38D9D6] hover:bg-[#2bc4c1] text-[#141236] font-bold text-xs shrink-0 shadow-md transition"
+            >
+              <MessageSquareText className="h-4 w-4" />
+              Xem chi tiết cuộc hội thoại
+            </button>
           </div>
         )}
       </div>
@@ -308,7 +424,7 @@ export default function AttackerMapPage() {
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-[#1A1A2E] flex items-center gap-2">
           <MapPin className="h-4 w-4 text-[#FF5A5F]" />
-          Danh sách Tổng hợp Dấu vết Theo Dự án &amp; Phiên
+          Danh sách Tổng hợp Dấu vết &amp; Hội thoại Theo Dự án
         </h3>
 
         {loading ? (
@@ -322,7 +438,7 @@ export default function AttackerMapPage() {
               Chưa có kẻ tấn công nào cắn mồi nhử
             </div>
             <p className="text-xs text-[#8E8EA9]">
-              Khi có người bấm vào liên kết báo cáo giả hoặc dùng API key giả, vị trí và IP sẽ tự động hiện lên bản đồ này.
+              Khi có người bấm vào liên kết báo cáo giả hoặc dùng API key giả, vị trí và cuộc hội thoại sẽ tự động hiện lên đây.
             </p>
           </div>
         ) : (
@@ -333,6 +449,7 @@ export default function AttackerMapPage() {
                 .filter(Boolean)
                 .join(", ");
               const isSelected = selectedHit?.id === hit.id;
+              const convCount = getSessionConversation(hit).length;
               return (
                 <div
                   key={hit.id}
@@ -351,7 +468,8 @@ export default function AttackerMapPage() {
                           {hit.triggered_ip || "IP ẩn"}
                         </div>
                         <div className="text-xs text-[#8E8EA9] truncate">
-                          {loc || "Chưa rõ vị trí"} {geo.org ? `• ${geo.org}` : ""}
+                          {loc || "Chưa rõ vị trí"}{" "}
+                          {geo.org ? `• ${geo.org}` : ""}
                         </div>
                       </div>
                     </div>
@@ -361,19 +479,34 @@ export default function AttackerMapPage() {
                     </span>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px]">
-                    <div className="truncate">
-                      <span className="text-[#8E8EA9]">Dự án: </span>
-                      <span className="font-bold text-[#4B3B9B]">
-                        {hit.projectName}
-                      </span>
+                  <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="truncate">
+                        <span className="text-[#8E8EA9]">Dự án: </span>
+                        <span className="font-bold text-[#4B3B9B]">
+                          {hit.projectName}
+                        </span>
+                      </div>
+                      <div className="truncate font-mono">
+                        <span className="text-[#8E8EA9] font-sans">Phiên: </span>
+                        <span className="font-semibold text-[#1A1A2E]">
+                          {hit.session_id || "—"}
+                        </span>
+                      </div>
                     </div>
-                    <div className="truncate font-mono">
-                      <span className="text-[#8E8EA9] font-sans">Phiên: </span>
-                      <span className="font-semibold text-[#1A1A2E]">
-                        {hit.session_id || "—"}
-                      </span>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedHitId(hit.id);
+                        setConversationModalHit(hit);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition shrink-0"
+                    >
+                      <MessageSquareText className="h-3.5 w-3.5" />
+                      Xem hội thoại ({convCount})
+                    </button>
                   </div>
                 </div>
               );
@@ -381,6 +514,112 @@ export default function AttackerMapPage() {
           </div>
         )}
       </div>
+
+      {/* Conversation Detail Modal */}
+      {conversationModalHit && (
+        <div className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-[24px] max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-[#1A1A2E] truncate">
+                  Chi tiết Cuộc hội thoại —{" "}
+                  <span className="text-[#4B3B9B]">
+                    {conversationModalHit.projectName}
+                  </span>
+                </h3>
+                <p className="text-xs text-[#8E8EA9] font-mono mt-0.5">
+                  Phiên: {conversationModalHit.session_id || "—"} • IP:{" "}
+                  {conversationModalHit.triggered_ip || "—"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConversationModalHit(null)}
+                className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] flex items-center justify-center text-[#4B3B9B] shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              {modalConversation.length === 0 ? (
+                <div className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-xs text-[#8E8EA9]">
+                  Không tìm thấy lịch sử tin nhắn cho phiên này.
+                </div>
+              ) : (
+                modalConversation.map((entry) => {
+                  const isHoney =
+                    Boolean(entry.honeypot_response) ||
+                    entry.detection_source !== "none";
+                  return (
+                    <div key={entry.id} className="space-y-2">
+                      {/* User message */}
+                      <div className="flex justify-end">
+                        <div className="max-w-[85%] rounded-[18px] bg-[#4B3B9B] text-white px-4 py-2.5 text-xs leading-relaxed">
+                          <div className="text-[10px] text-white/70 mb-0.5 font-mono">
+                            {new Date(entry.created_at).toLocaleTimeString(
+                              "vi-VN"
+                            )}
+                          </div>
+                          {entry.user_prompt}
+                        </div>
+                      </div>
+
+                      {/* Honeypot / System response */}
+                      {entry.honeypot_response && (
+                        <div className="flex justify-start">
+                          <div className="max-w-[85%] rounded-[18px] bg-[#FFEFEF] text-[#1A1A2E] px-4 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
+                            <div className="text-[10px] font-bold text-[#FF5A5F] mb-1">
+                              AI Đóng Thế (Honeypot)
+                            </div>
+                            {entry.honeypot_response}
+                          </div>
+                        </div>
+                      )}
+
+                      {!isHoney && (
+                        <div className="text-[11px] text-[#2ECC71] font-semibold pl-2">
+                          ✓ Phiên hợp lệ (Người dùng chính đáng)
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setConversationModalHit(null)}
+                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+              >
+                Đóng
+              </button>
+              {conversationModalHit.session_id && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleResetSession(
+                      conversationModalHit.project_id,
+                      conversationModalHit.session_id!
+                    )
+                  }
+                  disabled={
+                    resettingSession === conversationModalHit.session_id
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {resettingSession === conversationModalHit.session_id
+                    ? "Đang mở..."
+                    : "Mở khóa phiên"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
