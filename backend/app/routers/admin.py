@@ -128,8 +128,14 @@ async def list_projects(
 
 @router.delete("/projects/{project_id}")
 async def delete_project(project_id: str) -> dict[str, Any]:
-    """Permanently delete a project and cascade-delete its logs, canaries, and notifications."""
+    """Permanently delete a project and cascade-delete its logs, canaries, and device bans."""
     try:
+        # 1. Clear all banned devices & Redis keys for this project before deleting it
+        try:
+            await clear_all_banned_devices(project_id)
+        except Exception as ban_exc:
+            logger.warning("Cleanup banned devices during project delete failed: %s", ban_exc)
+
         supabase = get_supabase_client()
         result = (
             supabase.table("projects")

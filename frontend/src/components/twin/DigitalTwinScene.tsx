@@ -43,7 +43,7 @@ export function DigitalTwinScene({
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [14, 11, 14], fov: 38, near: 0.1, far: 120 }}
+        camera={{ position: [18, 14, 18], fov: 42, near: 0.1, far: 140 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -175,8 +175,8 @@ function CameraController({
       desiredPosRef.current = ctrl.target.clone().add(offset);
       desiredTargetRef.current = ctrl.target.clone();
     } else if (cameraCmd.type === "reset") {
-      desiredPosRef.current = new THREE.Vector3(14, 11, 14);
-      desiredTargetRef.current = new THREE.Vector3(0, 1.2, 0);
+      desiredPosRef.current = new THREE.Vector3(18, 14, 18);
+      desiredTargetRef.current = new THREE.Vector3(0, 1.0, 0);
     }
   }, [cameraCmd, camera]);
 
@@ -204,8 +204,8 @@ function CameraController({
       dampingFactor={0.07}
       autoRotate={autoRotate}
       autoRotateSpeed={0.55}
-      minDistance={6}
-      maxDistance={32}
+      minDistance={8}
+      maxDistance={42}
       maxPolarAngle={Math.PI / 2.25}
       minPolarAngle={Math.PI / 8}
       onStart={() => {

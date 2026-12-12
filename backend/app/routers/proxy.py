@@ -317,6 +317,28 @@ async def _stream_honeypot_sse(model: str, content: str):
     yield "data: [DONE]\n\n"
 
 
+def _is_wit_key_active(raw_key: str) -> bool:
+    """Return True if the given wit-live-* API key belongs to an existing active project."""
+    clean = (raw_key or "").strip()
+    if not clean or not is_valid_wit_api_key_format(clean):
+        return False
+    try:
+        supabase = get_supabase_client()
+        key_hash = hash_wit_api_key(clean)
+        res = (
+            supabase.table("projects")
+            .select("id, is_active")
+            .eq("wit_api_key_hash", key_hash)
+            .limit(1)
+            .execute()
+        )
+        rows = res.data or []
+        return bool(rows and rows[0].get("is_active", False))
+    except Exception as exc:
+        logger.warning("Project active check failed for key: %s", exc)
+        return True
+
+
 @router.get("/v1/device-status")
 async def get_device_status(
     request: Request,
@@ -327,6 +349,20 @@ async def get_device_status(
     client_ip = _extract_client_ip(request)
     user_agent = request.headers.get("user-agent", "unknown")
     resolved_dev = (x_device_id or "").strip() or f"ip-{client_ip}"
+
+    # If a project API key was provided, verify the project still exists and is active.
+    # Deleted or disabled projects automatically unbind all linked websites.
+    if authorization and authorization.lower().startswith("bearer "):
+        bearer_key = authorization.split(" ", 1)[1].strip()
+        if bearer_key and not _is_wit_key_active(bearer_key):
+            return {
+                "banned": False,
+                "project_active": False,
+                "device_id": resolved_dev,
+                "ip": client_ip,
+                "reason": "",
+            }
+
     banned = False
     reason = ""
     try:
@@ -342,6 +378,7 @@ async def get_device_status(
         logger.warning("Device status Redis check failed: %s", exc)
     return {
         "banned": banned,
+        "project_active": True,
         "device_id": resolved_dev,
         "ip": client_ip,
         "reason": reason,
@@ -351,9 +388,22 @@ async def get_device_status(
 @router.get("/sdk/guard.js")
 async def serve_guard_sdk(request: Request, key: str = "") -> Response:
     """Serve the client-side full-page lockout guard script."""
+    clean_key = key.strip()
+    if clean_key and not _is_wit_key_active(clean_key):
+        return Response(
+            content="/* WIT-Gate: project deleted or inactive — guard disabled */",
+            media_type="application/javascript; charset=utf-8",
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET, OPTIONS",
+                "Access-Control-Allow-Headers": "*",
+                "Cache-Control": "no-store, no-cache, must-revalidate",
+            },
+        )
+
     settings = get_settings()
     base_url = (settings.public_base_url or str(request.base_url)).rstrip("/")
-    safe_key = json.dumps(key.strip())
+    safe_key = json.dumps(clean_key)
     safe_base = json.dumps(base_url)
 
     js_code = f"""(function () {{

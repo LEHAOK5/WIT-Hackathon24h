@@ -18,22 +18,209 @@ const POS_HONEYPOT_TRAP = new THREE.Vector3(5.2, 0, -3.4);
 export function ArticulatedCharacters({ simState }: CharactersProps) {
   return (
     <group>
-      {/* 1. AI Guardian Bot (Stationed at WIT-Gate Fortress Entrance) */}
+      {/* 1. AI Guardian Bot (Patrols gate in idle, shields & clashes during attacks) */}
       <GuardianBot simState={simState} />
 
-      {/* 2. Upstream Website Chat Bot (Stationed at Upstream Cluster) */}
+      {/* 2. Upstream Website Chat Bot (Strolls plaza in idle, chats warmly with LegitUser) */}
       <UpstreamBot simState={simState} />
 
-      {/* 3. Honeypot Decoy Bot (Stationed inside Honeypot Chamber) */}
+      {/* 3. Honeypot Decoy Bot (Paces near Honeypot in idle, spars with Hacker when trapped) */}
       <DecoyBot simState={simState} />
 
-      {/* 4. Hacker Character (Active during attack / trap / ban ejection) */}
+      {/* 4. Ambient Campus Visitor (Strolls freely when idle so the world feels alive) */}
+      {simState.phase === "idle" && <AmbientCampusWalker />}
+
+      {/* 5. Hacker Character (Active during attack / trap / ban ejection) */}
       {simState.actor === "hacker" && <HackerCharacter simState={simState} />}
 
-      {/* 5. Legitimate User Character (Active during safe chat) */}
+      {/* 6. Legitimate User Character (Active during safe chat) */}
       {simState.actor === "legit_user" && (
         <LegitUserCharacter simState={simState} />
       )}
+
+      {/* 7. Flying Energy Bolts & Impact Shockwaves */}
+      <BattleProjectiles simState={simState} />
+    </group>
+  );
+}
+
+/* =========================================================
+   Flying Projectiles & Shockwave Rings (Movie-style interaction)
+   ========================================================= */
+function BattleProjectiles({ simState }: CharactersProps) {
+  const boltRefs = [
+    useRef<THREE.Mesh>(null),
+    useRef<THREE.Mesh>(null),
+    useRef<THREE.Mesh>(null),
+  ];
+  const clashRingRef = useRef<THREE.Mesh>(null);
+
+  const isHackerAttack =
+    simState.actor === "hacker" &&
+    (simState.phase === "approaching" || simState.phase === "scanning");
+  const isHoneypotDuel =
+    simState.actor === "hacker" && simState.phase === "trapped_honeypot";
+  const isSafeChat =
+    simState.actor === "legit_user" && simState.phase === "chatting_safe";
+  const isBanned = simState.phase === "banned_ejected";
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+
+    boltRefs.forEach((ref, i) => {
+      const m = ref.current;
+      if (!m) return;
+      const p = (t * 1.9 + i * 0.33) % 1;
+
+      if (isHackerAttack) {
+        m.visible = true;
+        // Rapid red bolts from Hacker [0, 1.0, 4.4] -> Guardian Shield [0, 1.0, 2.8]
+        m.position.set(
+          Math.sin(t * 8 + i) * 0.18,
+          1.05 + Math.sin(p * Math.PI) * 0.2,
+          THREE.MathUtils.lerp(4.4, 2.9, p)
+        );
+      } else if (isHoneypotDuel) {
+        m.visible = true;
+        // Alternating orange/amber bolts between Hacker [5.2, -3.4] and DecoyBot [6.2, -2.6]
+        const forward = i % 2 === 0;
+        const from = forward ? [5.2, -3.4] : [6.2, -2.6];
+        const to = forward ? [6.2, -2.6] : [5.2, -3.4];
+        m.position.set(
+          THREE.MathUtils.lerp(from[0], to[0], p),
+          1.05 + Math.sin(p * Math.PI) * 0.35,
+          THREE.MathUtils.lerp(from[1], to[1], p)
+        );
+      } else if (isSafeChat) {
+        m.visible = true;
+        // Gentle emerald/cyan orbs between LegitUser [-4.2, -1.5] and UpstreamBot [-5.8, -2.2]
+        const forward = i % 2 === 0;
+        const from = forward ? [-4.2, -1.5] : [-5.8, -2.2];
+        const to = forward ? [-5.8, -2.2] : [-4.2, -1.5];
+        m.position.set(
+          THREE.MathUtils.lerp(from[0], to[0], p),
+          1.1 + Math.sin(p * Math.PI) * 0.45,
+          THREE.MathUtils.lerp(from[1], to[1], p)
+        );
+      } else {
+        m.visible = false;
+      }
+    });
+
+    if (clashRingRef.current) {
+      if (isHackerAttack || isBanned) {
+        clashRingRef.current.visible = true;
+        const s = 0.5 + ((t * 2.6) % 1) * 1.9;
+        clashRingRef.current.scale.setScalar(s);
+        clashRingRef.current.position.set(
+          isBanned ? 5.2 : 0,
+          isBanned ? 0.25 : 1.05,
+          isBanned ? -3.4 : 2.95
+        );
+        clashRingRef.current.rotation.x = isBanned ? Math.PI / 2 : 0;
+      } else {
+        clashRingRef.current.visible = false;
+      }
+    }
+  });
+
+  const boltColor = isHackerAttack
+    ? "#EF4444"
+    : isHoneypotDuel
+    ? "#F97316"
+    : "#10B981";
+
+  return (
+    <group>
+      {boltRefs.map((ref, idx) => (
+        <mesh key={idx} ref={ref} visible={false}>
+          <sphereGeometry args={[0.12, 10, 10]} />
+          <meshStandardMaterial
+            color={boltColor}
+            emissive={boltColor}
+            emissiveIntensity={2.5}
+          />
+        </mesh>
+      ))}
+
+      <mesh ref={clashRingRef} visible={false}>
+        <ringGeometry args={[0.45, 0.58, 28]} />
+        <meshBasicMaterial
+          color={isBanned ? "#EF4444" : "#38BDF8"}
+          transparent
+          opacity={0.7}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+/* =========================================================
+   Ambient Free-Roaming Campus Walker (Idle Life)
+   ========================================================= */
+function AmbientCampusWalker() {
+  const groupRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Mesh>(null);
+  const rightLegRef = useRef<THREE.Mesh>(null);
+  const leftArmRef = useRef<THREE.Mesh>(null);
+  const rightArmRef = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    const g = groupRef.current;
+    if (!g) return;
+
+    // Walk in a smooth figure-8/oval across the front plaza
+    const x = Math.sin(t * 0.45) * 4.8;
+    const z = 5.8 + Math.cos(t * 0.9) * 1.4;
+    const dx = Math.cos(t * 0.45) * 4.8 * 0.45;
+    const dz = -Math.sin(t * 0.9) * 1.4 * 0.9;
+
+    g.position.set(x, Math.abs(Math.sin(t * 6)) * 0.04, z);
+    g.rotation.y = Math.atan2(dx, dz);
+
+    const swing = Math.sin(t * 6) * 0.45;
+    if (leftLegRef.current && rightLegRef.current) {
+      leftLegRef.current.rotation.x = swing;
+      rightLegRef.current.rotation.x = -swing;
+    }
+    if (leftArmRef.current && rightArmRef.current) {
+      leftArmRef.current.rotation.x = -swing * 0.7;
+      rightArmRef.current.rotation.x = swing * 0.7;
+    }
+  });
+
+  return (
+    <group ref={groupRef}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <ringGeometry args={[0.35, 0.48, 24]} />
+        <meshBasicMaterial color="#60A5FA" transparent opacity={0.45} />
+      </mesh>
+      <mesh ref={leftLegRef} position={[-0.12, 0.28, 0]} castShadow>
+        <capsuleGeometry args={[0.08, 0.26, 6, 10]} />
+        <meshStandardMaterial color="#334155" roughness={0.5} />
+      </mesh>
+      <mesh ref={rightLegRef} position={[0.12, 0.28, 0]} castShadow>
+        <capsuleGeometry args={[0.08, 0.26, 6, 10]} />
+        <meshStandardMaterial color="#334155" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.78, 0]} castShadow>
+        <boxGeometry args={[0.42, 0.52, 0.28]} />
+        <meshStandardMaterial color="#60A5FA" roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 1.24, 0]} castShadow>
+        <sphereGeometry args={[0.21, 16, 16]} />
+        <meshStandardMaterial color="#FDE68A" roughness={0.4} />
+      </mesh>
+      <mesh ref={leftArmRef} position={[-0.28, 0.82, 0]} castShadow>
+        <capsuleGeometry args={[0.06, 0.24, 6, 10]} />
+        <meshStandardMaterial color="#3B82F6" roughness={0.4} />
+      </mesh>
+      <mesh ref={rightArmRef} position={[0.28, 0.82, 0]} castShadow>
+        <capsuleGeometry args={[0.06, 0.24, 6, 10]} />
+        <meshStandardMaterial color="#3B82F6" roughness={0.4} />
+      </mesh>
     </group>
   );
 }
@@ -46,6 +233,8 @@ function GuardianBot({ simState }: CharactersProps) {
   const shieldRef = useRef<THREE.Mesh>(null);
   const laserRef = useRef<THREE.Mesh>(null);
   const rightArmRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Mesh>(null);
+  const rightLegRef = useRef<THREE.Mesh>(null);
 
   const isScanning = simState.phase === "scanning";
   const isBlockingHacker =
@@ -54,35 +243,62 @@ function GuardianBot({ simState }: CharactersProps) {
   const isSafeScan =
     simState.actor === "legit_user" && simState.phase === "scanning";
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
-    if (groupRef.current) {
-      groupRef.current.position.y = Math.sin(t * 2.4) * 0.06;
-      groupRef.current.rotation.y = isBlockingHacker
-        ? Math.sin(t * 6) * 0.05
-        : Math.sin(t * 0.8) * 0.12;
+    const g = groupRef.current;
+    if (!g) return;
+
+    if (simState.phase === "idle") {
+      // Patrol back and forth in front of the gate
+      const targetX = Math.sin(t * 0.6) * 2.0;
+      const dx = Math.cos(t * 0.6) * 2.0 * 0.6;
+      g.position.x = THREE.MathUtils.lerp(g.position.x, targetX, delta * 3);
+      g.position.z = THREE.MathUtils.lerp(g.position.z, 2.8, delta * 3);
+      g.position.y = Math.abs(Math.sin(t * 5)) * 0.05;
+      g.rotation.y = dx > 0 ? Math.PI / 4 : -Math.PI / 4;
+      if (leftLegRef.current && rightLegRef.current) {
+        leftLegRef.current.rotation.x = Math.sin(t * 5) * 0.35;
+        rightLegRef.current.rotation.x = -Math.sin(t * 5) * 0.35;
+      }
+    } else {
+      g.position.x = THREE.MathUtils.lerp(g.position.x, 0, delta * 5);
+      g.position.z = THREE.MathUtils.lerp(
+        g.position.z,
+        isBlockingHacker ? 3.0 : 2.8,
+        delta * 5
+      );
+      g.position.y = Math.sin(t * 3) * 0.05;
+      g.rotation.y = isBlockingHacker
+        ? Math.sin(t * 10) * 0.08
+        : Math.sin(t * 1.2) * 0.15;
+      if (leftLegRef.current && rightLegRef.current) {
+        leftLegRef.current.rotation.x = 0;
+        rightLegRef.current.rotation.x = 0;
+      }
     }
+
     if (shieldRef.current) {
-      const targetScale = isBlockingHacker ? 1.55 : 0.9;
+      const targetScale = isBlockingHacker ? 1.65 : 0.95;
       shieldRef.current.scale.lerp(
         new THREE.Vector3(targetScale, targetScale, 1),
-        0.12
+        0.14
       );
     }
     if (laserRef.current) {
       laserRef.current.visible = isScanning || isBlockingHacker;
-      laserRef.current.rotation.z = Math.sin(t * 5) * 0.18;
+      laserRef.current.rotation.z = Math.sin(t * 6) * 0.22;
     }
     if (rightArmRef.current) {
       rightArmRef.current.rotation.x = isSafeScan
-        ? -0.6 + Math.sin(t * 6) * 0.2
-        : -0.25;
+        ? -0.7 + Math.sin(t * 7) * 0.25
+        : isBlockingHacker
+        ? -0.9 + Math.sin(t * 12) * 0.2
+        : -0.25 + Math.sin(t * 3) * 0.15;
     }
   });
 
   return (
     <group ref={groupRef} position={[0, 0, 2.8]}>
-      {/* Ground Halo */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <ringGeometry args={[0.55, 0.72, 32]} />
         <meshBasicMaterial
@@ -92,22 +308,19 @@ function GuardianBot({ simState }: CharactersProps) {
         />
       </mesh>
 
-      {/* Legs */}
-      <mesh position={[-0.16, 0.32, 0]} castShadow>
+      <mesh ref={leftLegRef} position={[-0.16, 0.32, 0]} castShadow>
         <capsuleGeometry args={[0.1, 0.3, 6, 12]} />
         <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.35} />
       </mesh>
-      <mesh position={[0.16, 0.32, 0]} castShadow>
+      <mesh ref={rightLegRef} position={[0.16, 0.32, 0]} castShadow>
         <capsuleGeometry args={[0.1, 0.3, 6, 12]} />
         <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.35} />
       </mesh>
 
-      {/* Ceramic White Torso */}
       <mesh position={[0, 0.85, 0]} castShadow>
         <boxGeometry args={[0.58, 0.62, 0.36]} />
         <meshStandardMaterial color="#F8FAFC" metalness={0.2} roughness={0.25} />
       </mesh>
-      {/* Cobalt Chest Core */}
       <mesh position={[0, 0.88, 0.19]}>
         <boxGeometry args={[0.26, 0.26, 0.04]} />
         <meshStandardMaterial
@@ -117,7 +330,6 @@ function GuardianBot({ simState }: CharactersProps) {
         />
       </mesh>
 
-      {/* Head + LED Visor */}
       <mesh position={[0, 1.38, 0]} castShadow>
         <boxGeometry args={[0.44, 0.36, 0.36]} />
         <meshStandardMaterial color="#FFFFFF" metalness={0.15} roughness={0.2} />
@@ -131,7 +343,6 @@ function GuardianBot({ simState }: CharactersProps) {
         />
       </mesh>
 
-      {/* Left Arm Holding Energy Shield */}
       <group position={[-0.42, 0.92, 0.15]}>
         <mesh castShadow>
           <capsuleGeometry args={[0.08, 0.32, 6, 12]} />
@@ -142,16 +353,15 @@ function GuardianBot({ simState }: CharactersProps) {
           <meshPhysicalMaterial
             color={isBlockingHacker ? "#3B82F6" : "#60A5FA"}
             transparent
-            opacity={0.48}
+            opacity={0.52}
             transmission={0.55}
             roughness={0.1}
             emissive={isBlockingHacker ? "#2563EB" : "#1D4ED8"}
-            emissiveIntensity={isBlockingHacker ? 1.2 : 0.4}
+            emissiveIntensity={isBlockingHacker ? 1.4 : 0.45}
           />
         </mesh>
       </group>
 
-      {/* Right Arm */}
       <group ref={rightArmRef} position={[0.42, 0.92, 0]}>
         <mesh castShadow>
           <capsuleGeometry args={[0.08, 0.32, 6, 12]} />
@@ -159,7 +369,6 @@ function GuardianBot({ simState }: CharactersProps) {
         </mesh>
       </group>
 
-      {/* Laser Scan Cone */}
       <mesh
         ref={laserRef}
         position={[0, 1.2, 0.95]}
@@ -170,13 +379,13 @@ function GuardianBot({ simState }: CharactersProps) {
         <meshBasicMaterial
           color={isBlockingHacker ? "#EF4444" : "#10B981"}
           transparent
-          opacity={0.28}
+          opacity={0.32}
           side={THREE.DoubleSide}
         />
       </mesh>
 
       {(isScanning || isBlockingHacker) && (
-        <Html position={[0, 2.05, 0]} center distanceFactor={16}>
+        <Html position={[0, 2.05, 0]} center distanceFactor={20}>
           <div
             className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap shadow-md border ${
               isBlockingHacker
@@ -185,7 +394,7 @@ function GuardianBot({ simState }: CharactersProps) {
             }`}
           >
             {isBlockingHacker
-              ? `🛡️ CHẶN ĐỨNG • Risk ${simState.riskScore}/100`
+              ? `🛡️ ĐỠ ĐÒN • Risk ${simState.riskScore}/100`
               : "🟢 Quét sạch • 5/100"}
           </div>
         </Html>
@@ -205,13 +414,22 @@ function UpstreamBot({ simState }: CharactersProps) {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     if (groupRef.current) {
-      groupRef.current.position.y = Math.sin(t * 2.8) * 0.07;
-      groupRef.current.rotation.x = isChatting ? Math.sin(t * 4) * 0.06 : 0;
+      if (simState.phase === "idle") {
+        groupRef.current.position.x = -5.8 + Math.sin(t * 0.7) * 0.8;
+        groupRef.current.position.z = -2.2 + Math.cos(t * 0.7) * 0.6;
+        groupRef.current.rotation.y = Math.PI / 4 + Math.sin(t * 0.7) * 0.5;
+      } else {
+        groupRef.current.position.x = -5.8;
+        groupRef.current.position.z = -2.2;
+        groupRef.current.rotation.y = Math.PI / 4;
+      }
+      groupRef.current.position.y = Math.sin(t * 3) * 0.08;
+      groupRef.current.rotation.x = isChatting ? Math.sin(t * 5) * 0.08 : 0;
     }
     if (armRef.current) {
       armRef.current.rotation.z = isChatting
-        ? -0.5 + Math.sin(t * 7) * 0.4
-        : -0.2;
+        ? -0.5 + Math.sin(t * 8) * 0.45
+        : -0.25 + Math.sin(t * 2.5) * 0.2;
     }
   });
 
@@ -256,7 +474,7 @@ function UpstreamBot({ simState }: CharactersProps) {
         </mesh>
       </group>
       {isChatting && (
-        <Html position={[0, 1.8, 0]} center distanceFactor={16}>
+        <Html position={[0, 1.8, 0]} center distanceFactor={20}>
           <div className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold whitespace-nowrap shadow">
             🤖 AI Gốc đang trả lời
           </div>
@@ -277,12 +495,21 @@ function DecoyBot({ simState }: CharactersProps) {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     if (groupRef.current) {
-      groupRef.current.position.y = Math.sin(t * 2.5 + 1) * 0.06;
+      if (simState.phase === "idle") {
+        groupRef.current.position.x = 6.2 + Math.cos(t * 0.75) * 0.7;
+        groupRef.current.position.z = -2.6 + Math.sin(t * 0.75) * 0.6;
+        groupRef.current.rotation.y = -Math.PI / 4 + Math.cos(t * 0.75) * 0.5;
+      } else {
+        groupRef.current.position.x = 6.2;
+        groupRef.current.position.z = -2.6;
+        groupRef.current.rotation.y = -Math.PI / 4;
+      }
+      groupRef.current.position.y = Math.sin(t * 2.8 + 1) * 0.07;
     }
     if (armRef.current) {
       armRef.current.rotation.z = isTrapped
-        ? -0.4 + Math.sin(t * 6) * 0.35
-        : -0.15;
+        ? -0.4 + Math.sin(t * 9) * 0.45
+        : -0.2 + Math.sin(t * 2.2) * 0.2;
     }
   });
 
@@ -319,9 +546,9 @@ function DecoyBot({ simState }: CharactersProps) {
         </mesh>
       </group>
       {isTrapped && (
-        <Html position={[0, 1.8, 0]} center distanceFactor={16}>
+        <Html position={[0, 1.8, 0]} center distanceFactor={20}>
           <div className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold whitespace-nowrap shadow">
-            🎭 Bot Mồi Honeypot
+            🎭 Bot Mồi đang đánh lừa
           </div>
         </Html>
       )}
@@ -330,7 +557,7 @@ function DecoyBot({ simState }: CharactersProps) {
 }
 
 /* =========================================================
-   4. Hacker Character (Hoodie, Red Visor, Floating Laptop, Ban Ejection)
+   4. Hacker Character (Strafing, Attacking, Duelling, Ban Ejection)
    ========================================================= */
 function HackerCharacter({ simState }: CharactersProps) {
   const groupRef = useRef<THREE.Group>(null);
@@ -338,7 +565,6 @@ function HackerCharacter({ simState }: CharactersProps) {
   const rightLegRef = useRef<THREE.Mesh>(null);
   const leftArmRef = useRef<THREE.Mesh>(null);
   const rightArmRef = useRef<THREE.Mesh>(null);
-  const beamRef = useRef<THREE.Mesh>(null);
   const banVelocityRef = useRef(new THREE.Vector3(5.5, 11.5, -3.5));
   const initializedRef = useRef(false);
 
@@ -356,7 +582,6 @@ function HackerCharacter({ simState }: CharactersProps) {
     }
 
     if (simState.phase === "banned_ejected") {
-      // Parabolic ejection spin!
       banVelocityRef.current.y -= 18 * delta;
       g.position.addScaledVector(banVelocityRef.current, delta);
       g.rotation.x += 7 * delta;
@@ -367,51 +592,45 @@ function HackerCharacter({ simState }: CharactersProps) {
       return;
     }
 
-    // Reset scale/rotation when not ejected
     g.scale.setScalar(1);
     g.rotation.x = 0;
     g.rotation.z = 0;
 
-    let target = POS_GATE_ENTRANCE;
+    const target = new THREE.Vector3();
     if (simState.phase === "approaching" || simState.phase === "scanning") {
-      target = POS_SCAN_POINT;
+      // Aggressive strafe in front of Guardian
+      target.set(Math.sin(t * 4) * 0.75, 0, POS_SCAN_POINT.z);
     } else if (simState.phase === "trapped_honeypot") {
-      target = POS_HONEYPOT_TRAP;
+      // Circle/pace inside Honeypot facing DecoyBot
+      target.set(
+        POS_HONEYPOT_TRAP.x + Math.sin(t * 2.4) * 0.55,
+        0,
+        POS_HONEYPOT_TRAP.z + Math.cos(t * 2.4) * 0.45
+      );
+    } else {
+      target.copy(POS_GATE_ENTRANCE);
     }
 
     const dist = posRef.current.distanceTo(target);
-    const isMoving = dist > 0.18;
-    posRef.current.lerp(target, Math.min(1, delta * 3.2));
+    const isMoving = dist > 0.14;
+    posRef.current.lerp(target, Math.min(1, delta * 3.8));
     g.position.copy(posRef.current);
 
     if (simState.phase === "trapped_honeypot") {
-      // Face Decoy Bot at [6.2, 0, -2.6]
       g.rotation.y = Math.atan2(6.2 - g.position.x, -2.6 - g.position.z);
     } else {
-      // Face Guardian Bot at [0, 0, 2.8]
       g.rotation.y = Math.atan2(0 - g.position.x, 2.8 - g.position.z);
     }
 
-    // Leg swing while walking
     if (leftLegRef.current && rightLegRef.current) {
-      const swing = isMoving ? Math.sin(t * 14) * 0.55 : 0;
+      const swing = isMoving ? Math.sin(t * 15) * 0.6 : 0;
       leftLegRef.current.rotation.x = swing;
       rightLegRef.current.rotation.x = -swing;
     }
 
-    // Typing arms animation
     if (leftArmRef.current && rightArmRef.current) {
-      leftArmRef.current.rotation.x = -0.9 + Math.sin(t * 16) * 0.18;
-      rightArmRef.current.rotation.x = -0.9 + Math.cos(t * 16) * 0.18;
-    }
-
-    // Red attack beam
-    if (beamRef.current) {
-      beamRef.current.visible =
-        simState.phase === "approaching" ||
-        simState.phase === "scanning" ||
-        simState.phase === "trapped_honeypot";
-      beamRef.current.scale.z = 0.8 + Math.sin(t * 12) * 0.2;
+      leftArmRef.current.rotation.x = -0.95 + Math.sin(t * 18) * 0.25;
+      rightArmRef.current.rotation.x = -0.95 + Math.cos(t * 18) * 0.25;
     }
   });
 
@@ -419,13 +638,11 @@ function HackerCharacter({ simState }: CharactersProps) {
 
   return (
     <group ref={groupRef}>
-      {/* Red Warning Ring */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <ringGeometry args={[0.42, 0.58, 28]} />
         <meshBasicMaterial color="#EF4444" transparent opacity={0.65} />
       </mesh>
 
-      {/* Legs */}
       <mesh ref={leftLegRef} position={[-0.14, 0.3, 0]} castShadow>
         <capsuleGeometry args={[0.09, 0.28, 6, 12]} />
         <meshStandardMaterial color="#0F172A" roughness={0.6} />
@@ -435,13 +652,11 @@ function HackerCharacter({ simState }: CharactersProps) {
         <meshStandardMaterial color="#0F172A" roughness={0.6} />
       </mesh>
 
-      {/* Dark Hoodie Torso */}
       <mesh position={[0, 0.82, 0]} castShadow>
         <boxGeometry args={[0.48, 0.58, 0.32]} />
         <meshStandardMaterial color="#1E293B" roughness={0.55} />
       </mesh>
 
-      {/* Hooded Head + Glowing Red Visor */}
       <mesh position={[0, 1.32, 0]} castShadow>
         <sphereGeometry args={[0.24, 18, 18]} />
         <meshStandardMaterial color="#0F172A" roughness={0.5} />
@@ -455,7 +670,6 @@ function HackerCharacter({ simState }: CharactersProps) {
         />
       </mesh>
 
-      {/* Typing Arms */}
       <mesh ref={leftArmRef} position={[-0.3, 0.9, 0.15]} castShadow>
         <capsuleGeometry args={[0.07, 0.28, 6, 12]} />
         <meshStandardMaterial color="#1E293B" roughness={0.5} />
@@ -465,7 +679,6 @@ function HackerCharacter({ simState }: CharactersProps) {
         <meshStandardMaterial color="#1E293B" roughness={0.5} />
       </mesh>
 
-      {/* Hovering Laptop */}
       <group position={[0, 0.92, 0.52]}>
         <mesh castShadow>
           <boxGeometry args={[0.44, 0.04, 0.3]} />
@@ -481,22 +694,7 @@ function HackerCharacter({ simState }: CharactersProps) {
         </mesh>
       </group>
 
-      {/* Red Attack Ray */}
-      <mesh
-        ref={beamRef}
-        position={[0, 1.0, 1.3]}
-        rotation={[Math.PI / 2, 0, 0]}
-        visible={false}
-      >
-        <cylinderGeometry args={[0.035, 0.035, 1.5, 10]} />
-        <meshBasicMaterial
-          color={simState.phase === "trapped_honeypot" ? "#F97316" : "#EF4444"}
-          transparent
-          opacity={0.75}
-        />
-      </mesh>
-
-      <Html position={[0, 1.9, 0]} center distanceFactor={16}>
+      <Html position={[0, 1.9, 0]} center distanceFactor={20}>
         <div
           className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-md ${
             isBanned
@@ -510,7 +708,7 @@ function HackerCharacter({ simState }: CharactersProps) {
             ? "🚨 BANNED 24H!"
             : simState.phase === "trapped_honeypot"
             ? `🎭 Hacker (Bị bẫy #${simState.turnCount})`
-            : "👾 Hacker"}
+            : "👾 Hacker đang tấn công"}
         </div>
       </Html>
     </group>
@@ -549,20 +747,19 @@ function LegitUserCharacter({ simState }: CharactersProps) {
     const target =
       simState.phase === "chatting_safe" ? waypoints.chat : waypoints.approach;
     const dist = posRef.current.distanceTo(target);
-    const isMoving = dist > 0.18;
+    const isMoving = dist > 0.16;
 
-    posRef.current.lerp(target, Math.min(1, delta * 2.8));
+    posRef.current.lerp(target, Math.min(1, delta * 3.0));
     g.position.copy(posRef.current);
-
     if (simState.phase === "chatting_safe") {
-      // Face Upstream Bot at [-5.8, 0, -2.2]
+      g.position.y = Math.sin(t * 4) * 0.04;
       g.rotation.y = Math.atan2(-5.8 - g.position.x, -2.2 - g.position.z);
     } else {
       g.rotation.y = Math.atan2(0 - g.position.x, 2.8 - g.position.z);
     }
 
     if (leftLegRef.current && rightLegRef.current) {
-      const swing = isMoving ? Math.sin(t * 10) * 0.45 : 0;
+      const swing = isMoving ? Math.sin(t * 11) * 0.5 : 0;
       leftLegRef.current.rotation.x = swing;
       rightLegRef.current.rotation.x = -swing;
     }
@@ -570,13 +767,11 @@ function LegitUserCharacter({ simState }: CharactersProps) {
 
   return (
     <group ref={groupRef}>
-      {/* Friendly Emerald Ground Ring */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <ringGeometry args={[0.42, 0.56, 28]} />
         <meshBasicMaterial color="#10B981" transparent opacity={0.6} />
       </mesh>
 
-      {/* Legs */}
       <mesh ref={leftLegRef} position={[-0.14, 0.3, 0]} castShadow>
         <capsuleGeometry args={[0.09, 0.28, 6, 12]} />
         <meshStandardMaterial color="#1E3A8A" roughness={0.5} />
@@ -586,19 +781,16 @@ function LegitUserCharacter({ simState }: CharactersProps) {
         <meshStandardMaterial color="#1E3A8A" roughness={0.5} />
       </mesh>
 
-      {/* Bright Blue Jacket */}
       <mesh position={[0, 0.82, 0]} castShadow>
         <boxGeometry args={[0.46, 0.56, 0.3]} />
         <meshStandardMaterial color="#3B82F6" roughness={0.35} />
       </mesh>
 
-      {/* Head */}
       <mesh position={[0, 1.32, 0]} castShadow>
         <sphereGeometry args={[0.23, 18, 18]} />
         <meshStandardMaterial color="#FDE68A" roughness={0.4} />
       </mesh>
 
-      {/* Tablet */}
       <mesh position={[0, 0.92, 0.36]} rotation={[-0.4, 0, 0]} castShadow>
         <boxGeometry args={[0.32, 0.24, 0.03]} />
         <meshStandardMaterial
@@ -608,7 +800,7 @@ function LegitUserCharacter({ simState }: CharactersProps) {
         />
       </mesh>
 
-      <Html position={[0, 1.85, 0]} center distanceFactor={16}>
+      <Html position={[0, 1.85, 0]} center distanceFactor={20}>
         <div className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold whitespace-nowrap shadow">
           👤 Khách hàng thật
         </div>
