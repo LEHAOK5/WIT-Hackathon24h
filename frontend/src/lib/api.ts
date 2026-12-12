@@ -97,18 +97,22 @@ export async function deleteProject(
   return res;
 }
 
-export async function fetchProjectLogs(projectId: string): Promise<AttackLog[]> {
+export async function fetchProjectLogs(
+  projectId: string,
+  limit = 500
+): Promise<AttackLog[]> {
   const data = await requestJson<{ logs: AttackLog[] }>(
-    `/admin/logs/${encodeURIComponent(projectId)}`
+    `/admin/logs/${encodeURIComponent(projectId)}?limit=${limit}`
   );
   return data.logs;
 }
 
 export async function fetchProjectCanaries(
-  projectId: string
+  projectId: string,
+  limit = 500
 ): Promise<CanaryToken[]> {
   const data = await requestJson<{ canaries: CanaryToken[] }>(
-    `/admin/canaries/${encodeURIComponent(projectId)}`
+    `/admin/canaries/${encodeURIComponent(projectId)}?limit=${limit}`
   );
   return data.canaries;
 }
