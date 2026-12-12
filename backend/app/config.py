@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
+    # Platform Developer Super Admin
+    platform_admin_password: str = "WITGateAdmin@2026"
+    admin_jwt_secret: str = ""
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins into a clean list."""

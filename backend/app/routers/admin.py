@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from typing import Any
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.alerts import send_telegram_message
@@ -18,6 +18,7 @@ from app.database import (
     get_supabase_client,
     unban_device_and_ip,
 )
+from app.routers.auth import get_optional_platform_user, require_super_admin
 from app.security import encrypt_secret, generate_wit_api_key
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,10 @@ class CreateProjectRequest(BaseModel):
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
-async def create_project(payload: CreateProjectRequest) -> dict[str, Any]:
+async def create_project(
+    payload: CreateProjectRequest,
+    current_user: dict[str, Any] | None = Depends(get_optional_platform_user),
+) -> dict[str, Any]:
     """Create a new protected project, encrypt upstream key (or default Gemini key), and issue a `wit-live-` key."""
     settings = get_settings()
     effective_upstream_key = (payload.upstream_api_key or "").strip() or settings.gemini_api_key
@@ -75,6 +79,8 @@ async def create_project(payload: CreateProjectRequest) -> dict[str, Any]:
                     "honeypot_enabled": payload.honeypot_enabled,
                     "canary_enabled": payload.canary_enabled,
                     "telegram_chat_id": payload.telegram_chat_id,
+                    "owner_id": current_user.get("id") if current_user else None,
+                    "owner_email": current_user.get("email") if current_user else None,
                 }
             )
             .execute()
@@ -96,20 +102,21 @@ async def create_project(payload: CreateProjectRequest) -> dict[str, Any]:
 
 
 @router.get("/projects")
-async def list_projects() -> dict[str, Any]:
-    """List all registered projects without exposing secrets."""
+async def list_projects(
+    current_user: dict[str, Any] | None = Depends(get_optional_platform_user),
+) -> dict[str, Any]:
+    """List registered projects (scoped to current Google user if authenticated)."""
     try:
         supabase = get_supabase_client()
-        result = (
-            supabase.table("projects")
-            .select(
-                "id, name, wit_api_key_prefix, upstream_base_url, upstream_model, "
-                "honeypot_persona, honeypot_enabled, canary_enabled, telegram_chat_id, "
-                "is_active, created_at, updated_at"
-            )
-            .order("created_at", desc=True)
-            .execute()
+        q = supabase.table("projects").select(
+            "id, name, wit_api_key_prefix, upstream_base_url, upstream_model, "
+            "honeypot_persona, honeypot_enabled, canary_enabled, telegram_chat_id, "
+            "owner_id, owner_email, is_active, created_at, updated_at"
         )
+        if current_user and current_user.get("email"):
+            email = current_user["email"]
+            q = q.or_(f"owner_email.eq.{email},owner_email.is.null")
+        result = q.order("created_at", desc=True).execute()
         return {"projects": result.data or []}
     except Exception as exc:
         logger.error("Failed to list projects: %s", exc)
@@ -628,4 +635,185 @@ async def get_session_attack_timeline(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to build session attack timeline.",
+        ) from exc
+
+
+class SuperUpdateProjectRequest(BaseModel):
+    """Super Admin payload to modify any user's project features/settings."""
+
+    name: str | None = None
+    is_active: bool | None = None
+    honeypot_enabled: bool | None = None
+    canary_enabled: bool | None = None
+    honeypot_persona: str | None = None
+    upstream_model: str | None = None
+    telegram_chat_id: str | None = None
+
+
+class SuperUpdateUserRequest(BaseModel):
+    """Super Admin payload to suspend/unsuspend or update a platform user."""
+
+    is_suspended: bool | None = None
+    role: str | None = None
+
+
+@router.get("/super/overview")
+async def super_admin_overview(
+    _: dict[str, Any] = Depends(require_super_admin),
+) -> dict[str, Any]:
+    """Platform Developer Super Admin overview: all users, all projects, and global stats."""
+    try:
+        supabase = get_supabase_client()
+        users_res, projects_res, logs_res, banned_res = await asyncio.gather(
+            asyncio.to_thread(
+                lambda: supabase.table("platform_users")
+                .select("*")
+                .order("created_at", desc=True)
+                .execute()
+                .data
+                or []
+            ),
+            asyncio.to_thread(
+                lambda: supabase.table("projects")
+                .select(
+                    "id, name, wit_api_key_prefix, upstream_base_url, upstream_model, "
+                    "honeypot_persona, honeypot_enabled, canary_enabled, telegram_chat_id, "
+                    "owner_id, owner_email, is_active, created_at, updated_at"
+                )
+                .order("created_at", desc=True)
+                .execute()
+                .data
+                or []
+            ),
+            asyncio.to_thread(
+                lambda: supabase.table("attack_logs")
+                .select("id, project_id, detection_source, honeypot_response")
+                .limit(2000)
+                .execute()
+                .data
+                or []
+            ),
+            asyncio.to_thread(
+                lambda: supabase.table("banned_devices")
+                .select("id, project_id")
+                .limit(1000)
+                .execute()
+                .data
+                or []
+            ),
+        )
+
+        proj_count_by_email: dict[str, int] = {}
+        for p in projects_res:
+            em = str(p.get("owner_email") or "").lower()
+            if em:
+                proj_count_by_email[em] = proj_count_by_email.get(em, 0) + 1
+
+        enriched_users = [
+            {
+                **u,
+                "project_count": proj_count_by_email.get(str(u.get("email") or "").lower(), 0),
+            }
+            for u in users_res
+        ]
+
+        total_attacks = sum(
+            1
+            for l in logs_res
+            if l.get("honeypot_response") or l.get("detection_source") != "none"
+        )
+
+        return {
+            "stats": {
+                "total_users": len(users_res),
+                "total_projects": len(projects_res),
+                "total_requests": len(logs_res),
+                "total_attacks": total_attacks,
+                "total_banned_devices": len(banned_res),
+            },
+            "users": enriched_users,
+            "projects": projects_res,
+        }
+    except Exception as exc:
+        logger.error("Super admin overview failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Không thể tải dữ liệu quản trị toàn nền tảng.",
+        ) from exc
+
+
+@router.patch("/super/projects/{project_id}")
+async def super_admin_update_project(
+    project_id: str,
+    payload: SuperUpdateProjectRequest,
+    _: dict[str, Any] = Depends(require_super_admin),
+) -> dict[str, Any]:
+    """Allow Super Admin to modify any user's project settings."""
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if not updates:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Không có trường nào cần cập nhật.",
+        )
+    try:
+        supabase = get_supabase_client()
+        res = (
+            supabase.table("projects")
+            .update(updates)
+            .eq("id", project_id)
+            .execute()
+        )
+        if not res.data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy dự án.",
+            )
+        proj = res.data[0]
+        proj.pop("upstream_api_key_encrypted", None)
+        proj.pop("wit_api_key_hash", None)
+        return {"project": proj}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Super admin update project failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Cập nhật dự án thất bại.",
+        ) from exc
+
+
+@router.patch("/super/users/{user_id}")
+async def super_admin_update_user(
+    user_id: str,
+    payload: SuperUpdateUserRequest,
+    _: dict[str, Any] = Depends(require_super_admin),
+) -> dict[str, Any]:
+    """Allow Super Admin to suspend/unsuspend or change role of a platform user."""
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if not updates:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Không có trường nào cần cập nhật.",
+        )
+    try:
+        supabase = get_supabase_client()
+        res = (
+            supabase.table("platform_users")
+            .update(updates)
+            .eq("id", user_id)
+            .execute()
+        )
+        if not res.data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy user.",
+            )
+        return {"user": res.data[0]}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Super admin update user failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Cập nhật user thất bại.",
         ) from exc

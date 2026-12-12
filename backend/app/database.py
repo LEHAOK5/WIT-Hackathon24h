@@ -287,3 +287,53 @@ def unban_device_and_ip(
     except Exception:
         pass
     return deleted
+
+
+def _admin_scope(device_id: str | None, client_ip: str) -> str:
+    """Build deterministic scope identifier for Admin brute-force protection."""
+    dev = (device_id or "").strip() or "no-dev"
+    ip = (client_ip or "unknown").strip()
+    return hashlib.sha256(f"{dev}|{ip}".encode("utf-8")).hexdigest()[:24]
+
+
+def get_admin_lock_remaining(device_id: str | None, client_ip: str) -> int:
+    """Return remaining lockout seconds (>0) if device/IP failed Admin login 5 times."""
+    redis = get_redis_client()
+    scope = _admin_scope(device_id, client_ip)
+    lock_key = f"witgate:admin_lock:{scope}"
+    if redis.get(lock_key) is None:
+        return 0
+    ttl = int(redis.ttl(lock_key) or 0)
+    return max(0, ttl)
+
+
+def record_admin_failed_attempt(
+    device_id: str | None,
+    client_ip: str,
+    max_attempts: int = 5,
+    lock_seconds: int = 300,
+) -> tuple[int, int]:
+    """Increment Admin failed password counter; lock device for 5 minutes after 5 failures."""
+    redis = get_redis_client()
+    scope = _admin_scope(device_id, client_ip)
+    fail_key = f"witgate:admin_fail:{scope}"
+    lock_key = f"witgate:admin_lock:{scope}"
+
+    attempts = int(redis.incr(fail_key))
+    if attempts == 1:
+        redis.expire(fail_key, lock_seconds)
+
+    if attempts >= max_attempts:
+        redis.set(lock_key, "locked", ex=lock_seconds)
+        redis.delete(fail_key)
+        return attempts, lock_seconds
+
+    return attempts, 0
+
+
+def clear_admin_failed_attempts(device_id: str | None, client_ip: str) -> None:
+    """Reset Admin failed attempt counter after a successful login."""
+    redis = get_redis_client()
+    scope = _admin_scope(device_id, client_ip)
+    redis.delete(f"witgate:admin_fail:{scope}")
+    redis.delete(f"witgate:admin_lock:{scope}")

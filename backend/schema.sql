@@ -127,3 +127,30 @@ CREATE INDEX IF NOT EXISTS idx_banned_devices_device_id
 
 CREATE INDEX IF NOT EXISTS idx_banned_devices_ip_address
     ON banned_devices (project_id, ip_address);
+
+-- ============================================================================
+-- 6. platform_users: Google OAuth users of the WIT-Gate SaaS platform
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS platform_users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    auth_user_id TEXT UNIQUE,
+    email TEXT NOT NULL UNIQUE,
+    full_name TEXT,
+    avatar_url TEXT,
+    role TEXT NOT NULL DEFAULT 'user',
+    is_suspended BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_platform_users_email
+    ON platform_users (email);
+
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES platform_users(id) ON DELETE SET NULL;
+
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS owner_email TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_projects_owner_email
+    ON projects (owner_email);

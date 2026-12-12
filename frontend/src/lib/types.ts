@@ -165,3 +165,28 @@ export interface SessionTimelineResponse {
   };
   timeline: SessionTimelineEvent[];
 }
+
+export interface PlatformUser {
+  id: string;
+  auth_user_id?: string | null;
+  email: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  role: string;
+  is_suspended: boolean;
+  created_at: string;
+  last_login_at?: string;
+  project_count?: number;
+}
+
+export interface SuperAdminOverviewResponse {
+  stats: {
+    total_users: number;
+    total_projects: number;
+    total_requests: number;
+    total_attacks: number;
+    total_banned_devices: number;
+  };
+  users: PlatformUser[];
+  projects: (Project & { owner_email?: string | null; owner_id?: string | null })[];
+}

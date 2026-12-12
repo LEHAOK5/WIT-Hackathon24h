@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Check,
@@ -11,11 +11,13 @@ import {
   Globe,
   LayoutGrid,
   Lock,
+  LogOut,
   MapPin,
   Radar,
   Search,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   Terminal,
   Volume2,
   VolumeX,
@@ -23,6 +25,7 @@ import {
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { usePortal } from "@/components/PortalContext";
 import { API_BASE_URL, fetchProjectCanaries } from "@/lib/api";
+import { isSupabaseOAuthConfigured } from "@/lib/supabase";
 import { CanaryToken } from "@/lib/types";
 
 const PASTEL_AVATARS = [
@@ -34,8 +37,10 @@ const PASTEL_AVATARS = [
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const currentTab = searchParams.get("tab") || "overview";
+  const isStandaloneRoute = pathname === "/login" || pathname.startsWith("/admin");
 
   const {
     projects,
@@ -43,7 +48,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     setSelectedProjectId,
     soundEnabled,
     setSoundEnabled,
+    currentUser,
+    loadingAuth,
+    signOut,
   } = usePortal();
+
+  useEffect(() => {
+    if (isStandaloneRoute) return;
+    if (isSupabaseOAuthConfigured() && !loadingAuth && !currentUser) {
+      router.replace("/login");
+    }
+  }, [isStandaloneRoute, loadingAuth, currentUser, router]);
 
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [canaries, setCanaries] = useState<CanaryToken[]>([]);
@@ -171,6 +186,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     })
     .slice(0, 6);
 
+  if (isStandaloneRoute) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="min-h-screen bg-[#F2EFFA] p-2 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex items-start gap-4 lg:gap-5 max-w-[1600px] mx-auto">
       {/* Floating Pill Mini Sidebar (Desktop Fixed/Sticky with 3D Clay Depth) */}
@@ -254,7 +273,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               <div className="min-w-0">
                 <div className="flex items-center gap-2.5">
                   <h1 className="text-base sm:text-lg font-bold text-[#1A1A2E] tracking-tight truncate">
-                    Chào mừng trở lại, Team WIT!
+                    Chào mừng trở lại, {currentUser?.full_name || "Team WIT"}!
                   </h1>
                   <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2ECC71]/12 text-[#15803D] text-[10px] font-bold shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71] animate-pulse" />
@@ -345,12 +364,52 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
               <NotificationCenter />
 
-              <div
-                className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white font-bold text-xs flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(249,115,22,0.45)]"
-                title="Team WIT"
+              <Link
+                href="/admin"
+                title="Trang Quản trị Lập trình viên (Super Admin)"
+                className="w-10 h-10 rounded-xl bg-white border border-white/90 flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(75,59,155,0.2)] hover:-translate-y-0.5 transition text-[#4B3B9B]"
               >
-                WT
-              </div>
+                <ShieldCheck className="h-4 w-4" />
+              </Link>
+
+              {currentUser ? (
+                <div className="flex items-center gap-1.5">
+                  {currentUser.avatar_url ? (
+                    <img
+                      src={currentUser.avatar_url}
+                      alt={currentUser.full_name || currentUser.email}
+                      title={`${currentUser.full_name || ""} (${currentUser.email})`}
+                      className="w-10 h-10 rounded-xl object-cover shadow-[0_10px_22px_-6px_rgba(75,59,155,0.3)] border border-white"
+                    />
+                  ) : (
+                    <div
+                      className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white font-bold text-xs flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(249,115,22,0.45)]"
+                      title={currentUser.email}
+                    >
+                      {(currentUser.full_name || currentUser.email).slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await signOut();
+                      router.replace("/login");
+                    }}
+                    title="Đăng xuất"
+                    className="w-10 h-10 rounded-xl bg-white border border-white/90 flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(75,59,155,0.2)] hover:text-[#FF5A5F] transition text-[#8E8EA9]"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  title="Đăng nhập bằng Google"
+                  className="px-3 h-10 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white font-bold text-xs flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(249,115,22,0.45)]"
+                >
+                  Đăng nhập
+                </Link>
+              )}
             </div>
 
             {/* Truy vết Canary Section */}

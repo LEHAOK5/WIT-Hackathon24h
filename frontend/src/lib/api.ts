@@ -7,9 +7,44 @@ import {
   CreateProjectResponse,
   DeviceStatusResponse,
   NotificationsResponse,
+  PlatformUser,
   Project,
   SessionTimelineResponse,
+  SuperAdminOverviewResponse,
 } from "./types";
+
+const STORAGE_USER_TOKEN = "witgate_user_access_token";
+
+export function setUserAccessToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.localStorage.setItem(STORAGE_USER_TOKEN, token);
+    } else {
+      window.localStorage.removeItem(STORAGE_USER_TOKEN);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getUserAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(STORAGE_USER_TOKEN);
+  } catch {
+    return null;
+  }
+}
+
+export class AdminLockError extends Error {
+  retryAfterSeconds: number;
+  constructor(message: string, retryAfterSeconds: number) {
+    super(message);
+    this.name = "AdminLockError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
 
 const STORAGE_DEVICE_ID = "witgate_device_id";
 
@@ -87,10 +122,17 @@ export function getAllSavedProjectKeys(): Record<string, string> {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const userToken = getUserAccessToken();
+  const hasAuthHeader =
+    init?.headers &&
+    ("Authorization" in init.headers || "authorization" in init.headers);
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...(!hasAuthHeader && userToken
+        ? { Authorization: `Bearer ${userToken}` }
+        : {}),
       ...(init?.headers || {}),
     },
     cache: "no-store",
@@ -294,6 +336,92 @@ export async function fetchSessionTimeline(
   const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
   return requestJson<SessionTimelineResponse>(
     `/admin/sessions/${encodeURIComponent(sessionId)}/timeline${qs}`
+  );
+}
+
+export async function syncGoogleUser(
+  accessToken: string
+): Promise<{ user: PlatformUser }> {
+  return requestJson<{ user: PlatformUser }>("/auth/google-sync", {
+    method: "POST",
+    body: JSON.stringify({ access_token: accessToken }),
+  });
+}
+
+export async function getAdminLockStatus(
+  deviceId: string
+): Promise<{ locked: boolean; retry_after_seconds: number }> {
+  return requestJson<{ locked: boolean; retry_after_seconds: number }>(
+    "/auth/admin/lock-status",
+    { headers: { "X-Device-Id": deviceId } }
+  );
+}
+
+export async function superAdminLogin(
+  password: string,
+  deviceId: string
+): Promise<{ token: string; expires_in: number; role: string }> {
+  const res = await fetch(`${API_BASE_URL}/auth/admin/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Device-Id": deviceId,
+    },
+    body: JSON.stringify({ password }),
+    cache: "no-store",
+  });
+
+  if (res.status === 429) {
+    const body = await res.json().catch(() => ({}));
+    throw new AdminLockError(
+      body.message || "Thiết bị tạm khóa đăng nhập Admin 5 phút.",
+      Number(body.retry_after_seconds || 300)
+    );
+  }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || `HTTP ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function fetchSuperAdminOverview(
+  adminToken: string
+): Promise<SuperAdminOverviewResponse> {
+  return requestJson<SuperAdminOverviewResponse>("/admin/super/overview", {
+    headers: { "X-Admin-Token": adminToken },
+  });
+}
+
+export async function superAdminUpdateProject(
+  adminToken: string,
+  projectId: string,
+  updates: Partial<Project>
+): Promise<{ project: Project }> {
+  return requestJson<{ project: Project }>(
+    `/admin/super/projects/${encodeURIComponent(projectId)}`,
+    {
+      method: "PATCH",
+      headers: { "X-Admin-Token": adminToken },
+      body: JSON.stringify(updates),
+    }
+  );
+}
+
+export async function superAdminUpdateUser(
+  adminToken: string,
+  userId: string,
+  updates: { is_suspended?: boolean; role?: string }
+): Promise<{ user: PlatformUser }> {
+  return requestJson<{ user: PlatformUser }>(
+    `/admin/super/users/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      headers: { "X-Admin-Token": adminToken },
+      body: JSON.stringify(updates),
+    }
   );
 }
 
