@@ -1,0 +1,87 @@
+-- WIT-Gate PostgreSQL Schema (Supabase)
+-- Tables: projects, attack_logs, canary_tokens
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ============================================================================
+-- 1. projects: Stores protected upstream LLM configs & WIT-Gate API keys
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS projects (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    wit_api_key_hash TEXT NOT NULL UNIQUE,
+    wit_api_key_prefix TEXT NOT NULL,
+    upstream_base_url TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
+    upstream_api_key_encrypted TEXT NOT NULL,
+    upstream_model TEXT,
+    honeypot_persona TEXT NOT NULL DEFAULT 'Internal Enterprise AI Assistant',
+    honeypot_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    canary_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    telegram_chat_id TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_projects_wit_api_key_hash
+    ON projects (wit_api_key_hash);
+
+CREATE INDEX IF NOT EXISTS idx_projects_is_active
+    ON projects (is_active);
+
+-- ============================================================================
+-- 2. attack_logs: Stores detected attacks, honeypot interactions & forensics
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS attack_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL,
+    attack_type TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'high',
+    detection_source TEXT NOT NULL,
+    confidence DOUBLE PRECISION,
+    user_prompt TEXT NOT NULL,
+    honeypot_response TEXT,
+    client_ip TEXT,
+    user_agent TEXT,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_attack_logs_project_created_at
+    ON attack_logs (project_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_attack_logs_session_id
+    ON attack_logs (project_id, session_id);
+
+CREATE INDEX IF NOT EXISTS idx_attack_logs_attack_type
+    ON attack_logs (attack_type);
+
+-- ============================================================================
+-- 3. canary_tokens: Tracks honey tokens injected into prompts/honeypot replies
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS canary_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    session_id TEXT,
+    token_value TEXT NOT NULL UNIQUE,
+    token_type TEXT NOT NULL DEFAULT 'fake_api_key',
+    description TEXT,
+    is_triggered BOOLEAN NOT NULL DEFAULT FALSE,
+    triggered_count INTEGER NOT NULL DEFAULT 0,
+    triggered_ip TEXT,
+    triggered_user_agent TEXT,
+    geo_info JSONB NOT NULL DEFAULT '{}'::jsonb,
+    last_triggered_at TIMESTAMPTZ,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_canary_tokens_project_id
+    ON canary_tokens (project_id);
+
+CREATE INDEX IF NOT EXISTS idx_canary_tokens_token_value
+    ON canary_tokens (token_value);
+
+CREATE INDEX IF NOT EXISTS idx_canary_tokens_session_id
+    ON canary_tokens (project_id, session_id);

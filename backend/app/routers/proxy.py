@@ -1,0 +1,384 @@
+"""OpenAI-compatible Reverse Proxy router (`POST /v1/chat/completions`)."""
+
+import json
+import logging
+import time
+import uuid
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from app.alerts import notify_attack_detected
+from app.database import (
+    check_rate_limit,
+    get_supabase_client,
+    is_session_trapped,
+    set_sticky_trap,
+)
+from app.detector import DetectionResult, detect_attack
+from app.honeypot import generate_honeypot_response
+from app.security import decrypt_secret, hash_wit_api_key, is_valid_wit_api_key_format
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["proxy"])
+
+
+def _extract_client_ip(request: Request) -> str:
+    """Extract the real client IP, respecting X-Forwarded-For."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _extract_latest_user_prompt(messages: list[dict[str, Any]]) -> str:
+    """Extract text from the most recent user message."""
+    for msg in reversed(messages):
+        if msg.get("role") == "user":
+            content = msg.get("content", "")
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list):
+                parts = [
+                    str(part.get("text", ""))
+                    for part in content
+                    if isinstance(part, dict) and part.get("type") == "text"
+                ]
+                return "\n".join(parts)
+    return ""
+
+
+async def _authenticate_project(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Authenticate Bearer `wit-live-...` token and fetch project config from Supabase."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid Authorization Bearer header.",
+        )
+
+    raw_key = authorization.removeprefix("Bearer ").strip()
+    if not is_valid_wit_api_key_format(raw_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid WIT-Gate API key format.",
+        )
+
+    key_hash = hash_wit_api_key(raw_key)
+    try:
+        supabase = get_supabase_client()
+        result = (
+            supabase.table("projects")
+            .select("*")
+            .eq("wit_api_key_hash", key_hash)
+            .eq("is_active", True)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.error("Supabase project lookup failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication backend unavailable.",
+        ) from exc
+
+    if not result.data:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or inactive WIT-Gate API key.",
+        )
+
+    return result.data[0]
+
+
+async def _log_attack_and_alert(
+    project: dict[str, Any],
+    session_id: str,
+    attack_type: str,
+    severity: str,
+    detection_source: str,
+    confidence: float,
+    user_prompt: str,
+    honeypot_response: str,
+    client_ip: str,
+    user_agent: str,
+    metadata: dict[str, Any],
+) -> None:
+    """Persist attack forensics to Supabase and dispatch Telegram alert."""
+    try:
+        supabase = get_supabase_client()
+        supabase.table("attack_logs").insert(
+            {
+                "project_id": project["id"],
+                "session_id": session_id,
+                "attack_type": attack_type,
+                "severity": severity,
+                "detection_source": detection_source,
+                "confidence": confidence,
+                "user_prompt": user_prompt,
+                "honeypot_response": honeypot_response,
+                "client_ip": client_ip,
+                "user_agent": user_agent,
+                "metadata": metadata,
+            }
+        ).execute()
+    except Exception as exc:
+        logger.error("Failed to insert attack_log: %s", exc)
+
+    await notify_attack_detected(
+        project_name=project.get("name", "Unknown Project"),
+        session_id=session_id,
+        attack_type=attack_type,
+        severity=severity,
+        detection_source=detection_source,
+        prompt_preview=user_prompt,
+        chat_id=project.get("telegram_chat_id"),
+    )
+
+
+async def _log_production_request(
+    project_id: str,
+    session_id: str,
+    user_prompt: str,
+    client_ip: str,
+    user_agent: str,
+    model: str,
+) -> None:
+    """Persist safe PRODUCTION traffic metadata to attack_logs for Command Center telemetry."""
+    try:
+        supabase = get_supabase_client()
+        supabase.table("attack_logs").insert(
+            {
+                "project_id": project_id,
+                "session_id": session_id,
+                "attack_type": "NONE",
+                "severity": "low",
+                "detection_source": "none",
+                "confidence": 0.05,
+                "user_prompt": user_prompt,
+                "honeypot_response": None,
+                "client_ip": client_ip,
+                "user_agent": user_agent,
+                "metadata": {"route_branch": "PRODUCTION", "model": model},
+            }
+        ).execute()
+    except Exception as exc:
+        logger.error("Failed to insert production log: %s", exc)
+
+
+def _build_openai_chat_completion(model: str, content: str) -> dict[str, Any]:
+    """Build an OpenAI SDK-compatible chat completion response payload."""
+    return {
+        "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": model,
+        "choices": [
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": content,
+                },
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+        },
+    }
+
+
+async def _stream_honeypot_sse(model: str, content: str):
+    """Stream a honeypot response in OpenAI SSE chunk format."""
+    completion_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
+    created = int(time.time())
+    first_chunk = {
+        "id": completion_id,
+        "object": "chat.completion.chunk",
+        "created": created,
+        "model": model,
+        "choices": [
+            {"index": 0, "delta": {"role": "assistant", "content": content}, "finish_reason": None}
+        ],
+    }
+    stop_chunk = {
+        "id": completion_id,
+        "object": "chat.completion.chunk",
+        "created": created,
+        "model": model,
+        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+    }
+    yield f"data: {json.dumps(first_chunk)}\n\n"
+    yield f"data: {json.dumps(stop_chunk)}\n\n"
+    yield "data: [DONE]\n\n"
+
+
+@router.post("/v1/chat/completions")
+async def chat_completions_proxy(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    project: dict[str, Any] = Depends(_authenticate_project),
+    x_session_id: str | None = Header(default=None),
+):
+    """OpenAI-compatible chat completions reverse proxy with active honeypot defense."""
+    try:
+        body: dict[str, Any] = await request.json()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid JSON request body.",
+        ) from exc
+
+    messages = body.get("messages")
+    if not isinstance(messages, list) or not messages:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Field 'messages' must be a non-empty list.",
+        )
+
+    client_ip = _extract_client_ip(request)
+    try:
+        if not check_rate_limit(client_ip, limit=60, window_seconds=60):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded (max 60 requests per minute).",
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Redis rate limit check failed, failing open: %s", exc)
+
+    user_agent = request.headers.get("user-agent", "unknown")
+    session_id = x_session_id or str(body.get("user") or "").strip() or client_ip
+    project_id = str(project["id"])
+    requested_model = str(body.get("model") or project.get("upstream_model") or "gpt-4o-mini")
+    is_stream = bool(body.get("stream", False))
+    user_prompt = _extract_latest_user_prompt(messages)
+
+    # 1. Check Redis sticky trap
+    trapped = False
+    try:
+        trapped = is_session_trapped(project_id, session_id)
+    except Exception as exc:
+        logger.warning("Redis trap check failed, continuing with detector: %s", exc)
+
+    detection: DetectionResult | None = None
+    if not trapped:
+        detection = await detect_attack(user_prompt)
+
+    # 2. If trapped or attack detected -> Lock Redis 24h -> Active Honeypot
+    if trapped or (detection and detection.is_attack):
+        attack_type = "sticky_trap" if trapped else detection.attack_type
+        detection_source = "redis_trap" if trapped else detection.detection_source
+        risk_score = 100 if trapped else detection.risk_score
+        severity = "critical" if risk_score >= 85 else "high"
+
+        try:
+            set_sticky_trap(project_id, session_id, reason=attack_type)
+        except Exception as exc:
+            logger.error("Failed to set Redis sticky trap: %s", exc)
+
+        honeypot_result = await generate_honeypot_response(
+            project=project,
+            session_id=session_id,
+            user_prompt=user_prompt,
+            conversation_history=messages,
+        )
+
+        background_tasks.add_task(
+            _log_attack_and_alert,
+            project=project,
+            session_id=session_id,
+            attack_type=attack_type,
+            severity=severity,
+            detection_source=detection_source,
+            confidence=risk_score / 100.0,
+            user_prompt=user_prompt,
+            honeypot_response=honeypot_result["reply"],
+            client_ip=client_ip,
+            user_agent=user_agent,
+            metadata={
+                "route_branch": "HONEYPOT",
+                "token_id": honeypot_result["token_id"],
+                "honey_key": honeypot_result["honey_key"],
+                "matched_rule": detection.matched_rule if detection else None,
+            },
+        )
+
+        if is_stream:
+            return StreamingResponse(
+                _stream_honeypot_sse(requested_model, honeypot_result["reply"]),
+                media_type="text/event-stream",
+            )
+        return JSONResponse(
+            content=_build_openai_chat_completion(requested_model, honeypot_result["reply"])
+        )
+
+    # 3. Safe request -> Decrypt upstream key & forward to upstream LLM
+    try:
+        upstream_api_key = decrypt_secret(project["upstream_api_key_encrypted"])
+    except Exception as exc:
+        logger.error("Failed to decrypt upstream key for project %s: %s", project_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Upstream credential decryption error.",
+        ) from exc
+
+    upstream_base = str(project.get("upstream_base_url") or "https://api.openai.com/v1").rstrip("/")
+    upstream_url = f"{upstream_base}/chat/completions"
+    upstream_headers = {
+        "Authorization": f"Bearer {upstream_api_key}",
+        "Content-Type": "application/json",
+    }
+
+    if project.get("upstream_model") and not body.get("model"):
+        body["model"] = project["upstream_model"]
+
+    if is_stream:
+        client = httpx.AsyncClient(timeout=120.0)
+        req = client.build_request("POST", upstream_url, json=body, headers=upstream_headers)
+        upstream_resp = await client.send(req, stream=True)
+
+        async def stream_generator():
+            try:
+                async for chunk in upstream_resp.aiter_bytes():
+                    yield chunk
+            finally:
+                await upstream_resp.aclose()
+                await client.aclose()
+
+        background_tasks.add_task(
+            _log_production_request,
+            project_id=project_id,
+            session_id=session_id,
+            user_prompt=user_prompt,
+            client_ip=client_ip,
+            user_agent=user_agent,
+            model=requested_model,
+        )
+        return StreamingResponse(
+            stream_generator(),
+            status_code=upstream_resp.status_code,
+            media_type=upstream_resp.headers.get("content-type", "text/event-stream"),
+        )
+
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        upstream_resp = await client.post(upstream_url, json=body, headers=upstream_headers)
+
+    background_tasks.add_task(
+        _log_production_request,
+        project_id=project_id,
+        session_id=session_id,
+        user_prompt=user_prompt,
+        client_ip=client_ip,
+        user_agent=user_agent,
+        model=requested_model,
+    )
+    return JSONResponse(
+        content=upstream_resp.json(),
+        status_code=upstream_resp.status_code,
+    )

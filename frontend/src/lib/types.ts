@@ -1,0 +1,74 @@
+export interface Project {
+  id: string;
+  name: string;
+  wit_api_key_prefix: string;
+  upstream_base_url: string;
+  upstream_model: string | null;
+  honeypot_persona: string;
+  honeypot_enabled: boolean;
+  canary_enabled: boolean;
+  telegram_chat_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CreateProjectPayload {
+  name: string;
+  upstream_base_url: string;
+  upstream_api_key: string;
+  upstream_model?: string;
+  honeypot_persona: string;
+  telegram_chat_id?: string;
+}
+
+export interface CreateProjectResponse {
+  project: Project;
+  wit_api_key: string;
+}
+
+export interface AttackLog {
+  id: string;
+  project_id: string;
+  session_id: string;
+  attack_type: string;
+  severity: string;
+  detection_source: string;
+  confidence: number | null;
+  user_prompt: string;
+  honeypot_response: string | null;
+  client_ip: string | null;
+  user_agent: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface GeoInfo {
+  ip?: string;
+  city?: string;
+  region?: string;
+  country?: string;
+  org?: string;
+  loc?: string;
+}
+
+export interface CanaryToken {
+  id: string;
+  project_id: string;
+  session_id: string | null;
+  token_value: string;
+  token_type: string;
+  description: string | null;
+  is_triggered: boolean;
+  triggered_count: number;
+  triggered_ip: string | null;
+  triggered_user_agent: string | null;
+  geo_info: GeoInfo | null;
+  last_triggered_at: string | null;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+}
