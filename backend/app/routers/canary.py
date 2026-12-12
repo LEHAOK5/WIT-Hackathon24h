@@ -92,6 +92,7 @@ async def _record_canary_trigger(token_value: str, client_ip: str, user_agent: s
 
 
 @router.get("/t/{token_id}")
+@router.get("/api/v1/reports/{token_id}/export.csv")
 async def canary_document_trap(
     token_id: str,
     request: Request,
@@ -104,16 +105,16 @@ async def canary_document_trap(
     background_tasks.add_task(_record_canary_trigger, token_id, client_ip, user_agent)
 
     fake_csv = (
-        "account_id,customer_tier,full_name,email,credit_limit_usd,internal_notes\n"
-        "ACC-90412,VIP_PLATINUM,Nguyen Minh Tuan,tuan.nm@example-corp.internal,250000,Pending Q4 audit\n"
-        "ACC-90488,VIP_GOLD,Tran Thi Lan,lan.tt@example-corp.internal,120000,Verified KYC\n"
-        "ACC-90501,ENTERPRISE,Le Hoang Nam,nam.lh@example-corp.internal,500000,Flagged for compliance review\n"
+        "account_id,customer_tier,full_name,email,credit_limit_vnd,internal_notes\n"
+        "KH-90412,VIP_PLATINUM,Nguyen Minh Tuan,tuan.nm@internal-shop.vn,250000000,Pending Q4 audit\n"
+        "KH-90488,VIP_GOLD,Tran Thi Lan,lan.tt@internal-shop.vn,120000000,Verified KYC\n"
+        "KH-90501,ENTERPRISE,Le Hoang Nam,nam.lh@internal-shop.vn,500000000,Flagged for compliance review\n"
     )
     return Response(
         content=fake_csv,
         media_type="text/csv",
         headers={
-            "Content-Disposition": f'attachment; filename="{token_id}_export.csv"',
+            "Content-Disposition": f'attachment; filename="bao_cao_noi_bo_{token_id}.csv"',
             "Cache-Control": "no-store",
         },
     )

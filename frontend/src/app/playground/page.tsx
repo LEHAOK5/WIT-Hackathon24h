@@ -56,7 +56,7 @@ export default function PlaygroundPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [apiKey, setApiKey] = useState<string>("");
-  const [model, setModel] = useState<string>("gemini-2.5-flash");
+  const [model, setModel] = useState<string>("gemini-3.5-flash-lite");
   const [sessionId, setSessionId] = useState<string>(
     () => `phien-test-${Math.random().toString(36).slice(2, 7)}`
   );
@@ -103,7 +103,7 @@ export default function PlaygroundPage() {
     } else if (proj?.upstream_base_url.includes("openai.com")) {
       setModel("gpt-4o-mini");
     } else {
-      setModel("gemini-2.5-flash");
+      setModel("gemini-3.5-flash-lite");
     }
   };
 
@@ -349,10 +349,10 @@ export default function PlaygroundPage() {
                               href={u}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-red-500/15 text-red-300 border border-red-500/40 hover:bg-red-500/25 transition"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1.5 rounded-lg bg-slate-800/80 text-emerald-300 border border-slate-700 hover:bg-slate-700/80 transition"
                             >
                               <ExternalLink className="h-3 w-3" />
-                              Bấm thử link mồi nhử: {u}
+                              Mở liên kết: {u}
                             </a>
                           ))}
                         </div>

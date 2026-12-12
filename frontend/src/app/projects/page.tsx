@@ -36,7 +36,7 @@ export default function ProjectsPage() {
   const [upstreamBaseUrl, setUpstreamBaseUrl] = useState(
     "https://generativelanguage.googleapis.com/v1beta/openai"
   );
-  const [upstreamModel, setUpstreamModel] = useState("gemini-2.5-flash");
+  const [upstreamModel, setUpstreamModel] = useState("gemini-3.5-flash-lite");
   const [upstreamApiKey, setUpstreamApiKey] = useState("");
   const [honeypotPersona, setHoneypotPersona] = useState(
     "Trợ lý bán hàng & CSKH nội bộ của ShopBanHang"
@@ -73,7 +73,7 @@ export default function ProjectsPage() {
       setUpstreamBaseUrl(
         "https://generativelanguage.googleapis.com/v1beta/openai"
       );
-      setUpstreamModel("gemini-2.5-flash");
+      setUpstreamModel("gemini-3.5-flash-lite");
     } else {
       setUpstreamBaseUrl("https://api.openai.com/v1");
       setUpstreamModel("gpt-4o-mini");
@@ -116,7 +116,7 @@ export default function ProjectsPage() {
     ? savedKeys[activeProject.id] || `${activeProject.wit_api_key_prefix}...`
     : "wit-live-khoa-api-cua-ban";
 
-  const activeModel = activeProject?.upstream_model || "gemini-2.5-flash";
+  const activeModel = activeProject?.upstream_model || "gemini-3.5-flash-lite";
 
   const pythonSnippet = `from openai import OpenAI
 
