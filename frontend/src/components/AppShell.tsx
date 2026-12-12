@@ -39,7 +39,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTab = searchParams.get("tab") || "overview";
-  const isStandaloneRoute = pathname === "/login" || pathname.startsWith("/admin");
+  const isStandaloneRoute =
+    pathname === "/" || pathname === "/login" || pathname.startsWith("/admin");
 
   const {
     projects,
@@ -118,28 +119,28 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     {
-      href: "/",
-      label: "Tổng quan Giám sát",
+      href: "/portal",
+      label: "Command Center",
       icon: LayoutGrid,
-      active: pathname === "/" && currentTab === "overview",
+      active: pathname === "/portal" && currentTab === "overview",
     },
     {
-      href: "/?tab=logs",
+      href: "/portal?tab=logs",
       label: "Nhật ký & Bẫy",
       icon: ShieldAlert,
-      active: pathname === "/" && currentTab === "logs",
+      active: pathname === "/portal" && currentTab === "logs",
     },
     {
-      href: "/?tab=canaries",
+      href: "/portal?tab=canaries",
       label: "Mồi nhử Canary",
       icon: Radar,
-      active: pathname === "/" && currentTab === "canaries",
+      active: pathname === "/portal" && currentTab === "canaries",
     },
     {
-      href: "/?tab=banned",
+      href: "/portal?tab=banned",
       label: "Thiết bị bị khóa",
       icon: Lock,
-      active: pathname === "/" && currentTab === "banned",
+      active: pathname === "/portal" && currentTab === "banned",
     },
     {
       href: "/map",
@@ -213,24 +214,24 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen fintech-canvas-bg flex flex-col lg:flex-row">
-      {/* Left Sidebar (Frosted Ice-Blue Glass SaaS) */}
-      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-64 bg-white/80 backdrop-blur-xl border-r border-blue-100/80 flex-col justify-between py-5 shrink-0 z-30 shadow-[4px_0_24px_-12px_rgba(37,99,235,0.08)]">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row">
+      {/* Left Sidebar (Editorial Tech Clean White) */}
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-64 bg-[#FFFFFF] border-r border-slate-200 flex-col justify-between py-5 shrink-0 z-30">
         <div className="space-y-6">
           {/* Brand Logo */}
           <Link
             href="/"
             className="px-5 flex items-center gap-3 group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(21,101,192,0.3)] shrink-0">
-              <Shield className="h-5 w-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center shrink-0">
+              <Shield className="h-5 w-5 text-[#38BDF8]" />
             </div>
             <div>
-              <div className="text-base font-extrabold text-[#1565C0] tracking-tight leading-none">
+              <div className="text-base font-extrabold text-[#0F172A] tracking-tight leading-none">
                 WIT-Gate
               </div>
-              <div className="text-[11px] font-medium text-[#64748B] mt-1">
-                AI Defense Cloud
+              <div className="text-[11px] font-medium text-[#475569] mt-1">
+                AI Defense Portal
               </div>
             </div>
           </Link>
@@ -277,11 +278,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* Bottom Status & Super Admin Shortcut */}
-        <div className="px-4 space-y-3">
+        {/* Bottom Status, Landing Page & Super Admin Shortcut */}
+        <div className="px-4 space-y-2.5">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-[#0F172A] transition"
+          >
+            <Globe className="h-4 w-4 text-[#2563EB] shrink-0" />
+            <span>Trang chủ (/)</span>
+          </Link>
           <Link
             href="/admin"
-            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-sky-50 hover:bg-blue-100/70 border border-blue-100 text-xs font-semibold text-[#1565C0] transition"
+            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] hover:bg-blue-50 border border-slate-200 text-xs font-semibold text-[#2563EB] transition"
           >
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Trang Super Admin</span>
@@ -295,8 +303,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Main Content + Right Canary Panel */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* Topbar (Frosted Glass) */}
-        <header className="sticky top-0 z-20 bg-white/75 backdrop-blur-xl border-b border-blue-100/80 px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Topbar (Editorial Tech White) */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0">
               <Shield className="h-4 w-4" />

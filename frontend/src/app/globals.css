@@ -5,18 +5,14 @@
 @layer base {
   html,
   body {
-    background-color: #F5F9FF;
+    background-color: #F8FAFC;
     color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
 .fintech-canvas-bg {
-  background-color: #F5F9FF;
-  background-image:
-    radial-gradient(ellipse 60% 45% at 85% 8%, rgba(147, 197, 253, 0.35) 0%, transparent 65%),
-    radial-gradient(ellipse 50% 40% at 10% 55%, rgba(191, 219, 254, 0.28) 0%, transparent 65%),
-    linear-gradient(135deg, #FFFFFF 0%, #F5F9FF 55%, #EBF3FE 100%);
+  background-color: #F8FAFC;
 }
 
 /* Custom sleek scrollbar */
@@ -26,7 +22,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F5F9FF;
+  background: #F8FAFC;
 }
 
 ::-webkit-scrollbar-thumb {

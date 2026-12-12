@@ -124,7 +124,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loadingAuth && currentUser) {
-      router.replace("/");
+      router.replace("/portal");
     }
   }, [loadingAuth, currentUser, router]);
 
