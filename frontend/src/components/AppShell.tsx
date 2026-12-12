@@ -135,8 +135,24 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  const triggeredCount = canaries.filter((c) => c.is_triggered).length;
-  const filteredCanaries = canaries
+  const projectCanaries = canaries.filter(
+    (c) => !selectedProjectId || c.project_id === selectedProjectId
+  );
+
+  // Deduplicate by session_id (prioritize triggered sessions first) so the right panel stays clean per project
+  const sessionCanaries = Object.values(
+    projectCanaries.reduce<Record<string, CanaryToken>>((acc, c) => {
+      const sid = c.session_id || c.id;
+      const existing = acc[sid];
+      if (!existing || (c.is_triggered && !existing.is_triggered)) {
+        acc[sid] = c;
+      }
+      return acc;
+    }, {})
+  ).sort((a, b) => Number(b.is_triggered) - Number(a.is_triggered));
+
+  const triggeredCount = projectCanaries.filter((c) => c.is_triggered).length;
+  const filteredCanaries = sessionCanaries
     .filter((c) => {
       if (!canarySearch.trim()) return true;
       const q = canarySearch.toLowerCase();
@@ -337,8 +353,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   <h2 className="text-base font-bold text-[#1A1A2E]">
                     Truy vết Canary
                   </h2>
-                  <p className="text-xs text-[#8E8EA9] tabular-nums">
-                    {triggeredCount} đã cắn câu / {canaries.length} mồi
+                  <p className="text-xs text-[#8E8EA9] tabular-nums truncate max-w-[175px]">
+                    {selectedProject ? `${selectedProject.name} • ` : ""}
+                    {triggeredCount} cắn câu / {projectCanaries.length} mồi
                   </p>
                 </div>
 

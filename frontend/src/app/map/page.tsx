@@ -101,7 +101,12 @@ function projectLatLonToSvg(loc?: string): { x: number; y: number } {
 }
 
 export default function AttackerMapPage() {
-  const { projects, selectedProjectId, setSelectedProjectId } = usePortal();
+  const {
+    projects,
+    selectedProjectId,
+    setSelectedProjectId,
+    refreshProjects,
+  } = usePortal();
   const [allCanaries, setAllCanaries] = useState<EnrichedCanary[]>([]);
   const [allLogs, setAllLogs] = useState<EnrichedLog[]>([]);
   const [filterProjectId, setFilterProjectId] = useState<string>(
@@ -136,11 +141,16 @@ export default function AttackerMapPage() {
       return;
     }
     try {
-      const results = await Promise.all(
-        projects.map(async (proj) => {
+      const targetProjects =
+        filterProjectId !== "all"
+          ? projects.filter((p) => p.id === filterProjectId)
+          : projects;
+
+      const settled = await Promise.allSettled(
+        targetProjects.map(async (proj) => {
           const [canaryList, logList] = await Promise.all([
-            fetchProjectCanaries(proj.id),
-            fetchProjectLogs(proj.id),
+            fetchProjectCanaries(proj.id, 500),
+            fetchProjectLogs(proj.id, 500),
           ]);
           return {
             canaries: canaryList.map((c) => ({ ...c, projectName: proj.name })),
@@ -149,9 +159,20 @@ export default function AttackerMapPage() {
         })
       );
 
-      setAllCanaries(results.flatMap((r) => r.canaries));
+      const fulfilled = settled
+        .filter(
+          (
+            r
+          ): r is PromiseFulfilledResult<{
+            canaries: EnrichedCanary[];
+            logs: EnrichedLog[];
+          }> => r.status === "fulfilled"
+        )
+        .map((r) => r.value);
+
+      setAllCanaries(fulfilled.flatMap((r) => r.canaries));
       setAllLogs(
-        results
+        fulfilled
           .flatMap((r) => r.logs)
           .sort(
             (a, b) =>
@@ -164,13 +185,20 @@ export default function AttackerMapPage() {
     } finally {
       setLoading(false);
     }
-  }, [projects]);
+  }, [projects, filterProjectId]);
 
   useEffect(() => {
     loadAllData();
-    const timer = setInterval(loadAllData, 3000);
+    const timer = setInterval(loadAllData, 2000);
     return () => clearInterval(timer);
   }, [loadAllData]);
+
+  useEffect(() => {
+    const projTimer = setInterval(() => {
+      refreshProjects();
+    }, 10000);
+    return () => clearInterval(projTimer);
+  }, [refreshProjects]);
 
   // Aggregate ALL conversation sessions across projects with full forensics + danger level
   const allSessionPoints = useMemo<SessionMapPoint[]>(() => {
@@ -403,7 +431,7 @@ export default function AttackerMapPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-[0_6px_18px_-6px_rgba(75,59,155,0.18)] text-xs font-semibold text-[#1A1A2E] tabular-nums">
             <RefreshCw className="h-3.5 w-3.5 text-[#38D9D6] animate-spin" />
-            Quét 3s{lastUpdated ? ` • ${lastUpdated}` : ""}
+            Quét 2s{lastUpdated ? ` • ${lastUpdated}` : ""}
           </span>
 
           <select

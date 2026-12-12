@@ -136,7 +136,7 @@ async def delete_project(project_id: str) -> dict[str, Any]:
 
 
 @router.get("/logs/{project_id}")
-async def get_project_logs(project_id: str, limit: int = 100) -> dict[str, Any]:
+async def get_project_logs(project_id: str, limit: int = 500) -> dict[str, Any]:
     """Fetch recent attack logs for a given project."""
     try:
         supabase = get_supabase_client()
@@ -145,7 +145,7 @@ async def get_project_logs(project_id: str, limit: int = 100) -> dict[str, Any]:
             .select("*")
             .eq("project_id", project_id)
             .order("created_at", desc=True)
-            .limit(max(1, min(limit, 500)))
+            .limit(max(1, min(limit, 1000)))
             .execute()
         )
         return {"logs": result.data or []}
@@ -158,7 +158,7 @@ async def get_project_logs(project_id: str, limit: int = 100) -> dict[str, Any]:
 
 
 @router.get("/canaries/{project_id}")
-async def get_project_canaries(project_id: str, limit: int = 100) -> dict[str, Any]:
+async def get_project_canaries(project_id: str, limit: int = 500) -> dict[str, Any]:
     """Fetch canary tokens and trigger forensics for a given project."""
     try:
         supabase = get_supabase_client()
@@ -167,7 +167,7 @@ async def get_project_canaries(project_id: str, limit: int = 100) -> dict[str, A
             .select("*")
             .eq("project_id", project_id)
             .order("created_at", desc=True)
-            .limit(max(1, min(limit, 500)))
+            .limit(max(1, min(limit, 1000)))
             .execute()
         )
         return {"canaries": result.data or []}
