@@ -9,19 +9,22 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        shell: "#2E4455",
-        "card-soft": "#F6F8FA",
-        "teal-primary": "#1B8083",
-        "teal-deep": "#105E62",
-        "teal-soft": "#E6F4F4",
-        "peach-card": "#FCEAE0",
-        "peach-accent": "#F58634",
-        ink: "#1E293B",
-        muted: "#64748B",
+        indigoPrimary: "#4B3B9B",
+        indigoHover: "#3D2F82",
+        cyanAccent: "#38D9D6",
+        lavenderPanel: "#EDEAF8",
+        lavenderSoft: "#F2EFFA",
+        ink: "#1A1A2E",
+        mutedInk: "#8E8EA9",
+        safeGreen: "#2ECC71",
+        coralRed: "#FF5A5F",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
         mono: ["var(--font-jetbrains-mono)", "monospace"],
+      },
+      boxShadow: {
+        fintech: "0 12px 32px -8px rgba(75, 59, 155, 0.12)",
       },
     },
   },

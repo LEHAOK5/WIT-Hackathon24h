@@ -34,7 +34,6 @@ export default function ProjectsPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [snippetLang, setSnippetLang] = useState<"python" | "node">("python");
 
-  // Simplified form: Gemini is built-in default
   const [name, setName] = useState("");
   const [honeypotPersona, setHoneypotPersona] = useState(
     "Trợ lý bán hàng & CSKH nội bộ của ShopBanHang"
@@ -125,35 +124,35 @@ export default function ProjectsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">
+        <h2 className="text-xl font-bold text-[#1A1A2E] tracking-tight">
           Dự án &amp; Khóa API
-        </h1>
-        <p className="text-sm text-[#64748B] mt-1">
-          Tạo dự án mới dùng sẵn <strong>Google Gemini</strong> mặc định, nhận khóa{" "}
-          <code className="font-mono text-[#1B8083]">wit-live-...</code> và gắn thẳng vào chatbot trang web của bạn.
+        </h2>
+        <p className="text-xs text-[#8E8EA9] mt-1">
+          Dùng sẵn <strong>Google Gemini</strong> mặc định — tạo dự án, lấy khóa{" "}
+          <code className="font-mono text-[#4B3B9B]">wit-live-...</code> và kết nối vào chatbot của bạn.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
+        <div className="rounded-[18px] bg-[#FF5A5F]/10 px-4 py-3 text-xs font-semibold text-[#FF5A5F]">
           {error}
         </div>
       )}
 
       {newlyCreatedKey && (
-        <div className="rounded-[24px] bg-[#E6F4F4] border border-[#1B8083]/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-[18px] bg-[#38D9D6]/15 border border-[#38D9D6]/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-bold text-[#105E62]">
+            <div className="text-sm font-bold text-[#1A1A2E]">
               Tạo dự án thành công! Hãy sao chép khóa WIT-Gate API Key:
             </div>
-            <code className="text-xs font-mono text-[#1E293B] break-all mt-1 block">
+            <code className="text-xs font-mono text-[#4B3B9B] font-semibold break-all mt-1 block">
               {newlyCreatedKey}
             </code>
           </div>
           <button
             type="button"
             onClick={() => handleCopy(newlyCreatedKey, "new-key")}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#105E62] hover:bg-[#1B8083] text-white font-semibold text-xs shrink-0 transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white font-semibold text-xs shrink-0 transition"
           >
             {copiedId === "new-key" ? (
               <>
@@ -169,33 +168,37 @@ export default function ProjectsPage() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Simplified Create Project Form */}
+        {/* Left: Create Project Form */}
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 rounded-[24px] bg-[#F6F8FA] p-6 space-y-5 h-fit"
+          className="lg:col-span-5 rounded-[18px] bg-white p-6 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] space-y-5 h-fit"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-[#E6F4F4] text-[#1B8083] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center">
                 <Plus className="h-4 w-4" />
               </div>
-              <h2 className="text-base font-bold text-[#1E293B]">
+              <h3 className="text-base font-bold text-[#1A1A2E]">
                 Tạo Dự án Mới
-              </h2>
+              </h3>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4F4] text-[#105E62] text-xs font-bold">
-              <Sparkles className="h-3.5 w-3.5 text-[#1B8083]" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#38D9D6]/20 text-[#1A1A2E] text-[11px] font-bold">
+              <Sparkles className="h-3.5 w-3.5 text-[#4B3B9B]" />
               Gemini Mặc định
             </span>
           </div>
 
-          <div className="rounded-2xl bg-white p-3.5 text-xs text-[#64748B] leading-relaxed border border-slate-200/70">
-            Hệ thống đã tích hợp sẵn <strong className="text-[#1E293B]">Google Gemini (gemini-3.5-flash-lite)</strong>. Bạn chỉ cần đặt tên dự án và vai diễn chatbot của trang web là dùng được ngay.
+          <div className="rounded-xl bg-[#F8F7FC] p-3.5 text-xs text-[#8E8EA9] leading-relaxed">
+            Hệ thống đã tích hợp sẵn{" "}
+            <strong className="text-[#1A1A2E]">
+              Google Gemini (gemini-3.5-flash-lite)
+            </strong>
+            . Chỉ cần đặt tên dự án và vai diễn chatbot của bạn.
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#1E293B]">
+            <label className="text-xs font-semibold text-[#1A1A2E]">
               Tên dự án / Website
             </label>
             <input
@@ -204,12 +207,12 @@ export default function ProjectsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="VD: Chatbot Bán Hàng Thời Trang"
-              className="w-full bg-white rounded-xl px-3.5 py-2.5 text-sm text-[#1E293B] placeholder:text-slate-400 border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-[#1B8083]"
+              className="w-full bg-[#F8F7FC] rounded-xl px-3.5 py-2.5 text-sm text-[#1A1A2E] placeholder:text-[#8E8EA9] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#1E293B]">
+            <label className="text-xs font-semibold text-[#1A1A2E]">
               Vai diễn AI Đóng Thế (khi phát hiện kẻ xấu)
             </label>
             <input
@@ -217,45 +220,41 @@ export default function ProjectsPage() {
               required
               value={honeypotPersona}
               onChange={(e) => setHoneypotPersona(e.target.value)}
-              className="w-full bg-white rounded-xl px-3.5 py-2.5 text-sm text-[#1E293B] border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-[#1B8083]"
+              className="w-full bg-[#F8F7FC] rounded-xl px-3.5 py-2.5 text-sm text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
             />
-            <p className="text-[11px] text-[#64748B]">
-              Khi có tấn công, AI Đóng Thế sẽ nhập vai này để giữ chân và tung mồi nhử.
-            </p>
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 px-4 rounded-full bg-[#105E62] hover:bg-[#1B8083] text-white font-semibold text-sm shadow-sm transition disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white font-semibold text-sm shadow-[0_8px_20px_-6px_rgba(75,59,155,0.45)] transition disabled:opacity-50"
           >
             {submitting ? "Đang khởi tạo..." : "Tạo Dự án & Sinh Khóa API"}
           </button>
         </form>
 
-        {/* Right Column: Project List + Quick Integration Code */}
+        {/* Right: Project List + Quick Integration Code */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Top Right: Project List */}
-          <div className="rounded-[24px] bg-[#F6F8FA] p-6 space-y-4">
+          <div className="rounded-[18px] bg-white p-6 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-5 w-5 text-[#1B8083]" />
-                <h2 className="text-base font-bold text-[#1E293B]">
+                <KeyRound className="h-5 w-5 text-[#4B3B9B]" />
+                <h3 className="text-base font-bold text-[#1A1A2E]">
                   Danh sách Dự án ({projects.length})
-                </h2>
+                </h3>
               </div>
-              <span className="text-xs text-[#64748B]">
+              <span className="text-xs text-[#8E8EA9]">
                 Chọn dự án để lấy mã nhúng
               </span>
             </div>
 
             <div className="space-y-3">
               {loadingProjects ? (
-                <div className="p-6 text-sm text-[#64748B] text-center">
+                <div className="p-6 text-sm text-[#8E8EA9] text-center">
                   Đang tải danh sách dự án...
                 </div>
               ) : projects.length === 0 ? (
-                <div className="bg-white rounded-2xl p-6 text-sm text-[#64748B] text-center">
+                <div className="rounded-xl bg-[#F8F7FC] p-6 text-sm text-[#8E8EA9] text-center">
                   Chưa có dự án nào. Hãy tạo ở khung bên trái.
                 </div>
               ) : (
@@ -267,36 +266,46 @@ export default function ProjectsPage() {
                     <div
                       key={p.id}
                       onClick={() => setSelectedProjectId(p.id)}
-                      className={`bg-white rounded-2xl p-4 cursor-pointer transition-all ${
+                      className={`rounded-[16px] p-4 cursor-pointer transition-all ${
                         isSelected
-                          ? "ring-2 ring-[#1B8083] shadow-sm"
-                          : "hover:shadow-sm"
+                          ? "bg-[#1E1B4B] text-white ring-2 ring-[#38D9D6] shadow-md"
+                          : "bg-[#F8F7FC] text-[#1A1A2E] hover:bg-[#EDEAF8]"
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <Shield className="h-4 w-4 text-[#1B8083] shrink-0" />
-                            <span className="font-bold text-sm text-[#1E293B] truncate">
+                            <Shield
+                              className={`h-4 w-4 shrink-0 ${
+                                isSelected ? "text-[#38D9D6]" : "text-[#4B3B9B]"
+                              }`}
+                            />
+                            <span className="font-bold text-sm truncate">
                               {p.name}
                             </span>
                             {isSelected && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E6F4F4] text-[#1B8083]">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#38D9D6]/20 text-[#38D9D6]">
                                 Đang chọn
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-[#64748B] mt-1 font-mono truncate">
-                            Engine: Google Gemini ({p.upstream_model || "gemini-3.5-flash-lite"})
-                          </div>
-                          <div className="text-xs text-[#64748B] mt-0.5 truncate flex items-center gap-1">
-                            <Sparkles className="h-3 w-3 text-[#F58634] shrink-0" />
-                            {p.honeypot_persona}
+                          <div
+                            className={`text-xs mt-1 font-mono truncate ${
+                              isSelected ? "text-white/70" : "text-[#8E8EA9]"
+                            }`}
+                          >
+                            Google Gemini ({p.upstream_model || "gemini-3.5-flash-lite"})
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <code className="text-xs font-mono bg-[#F6F8FA] px-2.5 py-1.5 rounded-xl text-[#105E62] font-semibold">
+                          <code
+                            className={`text-xs font-mono px-2.5 py-1.5 rounded-xl font-semibold ${
+                              isSelected
+                                ? "bg-white/10 text-[#38D9D6]"
+                                : "bg-white text-[#4B3B9B]"
+                            }`}
+                          >
                             {displayKey}
                           </code>
                           <button
@@ -305,7 +314,7 @@ export default function ProjectsPage() {
                               e.stopPropagation();
                               handleCopy(fullKey || p.wit_api_key_prefix, p.id);
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E6F4F4] hover:bg-[#1B8083] hover:text-white text-xs font-semibold text-[#105E62] transition"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition"
                           >
                             {copiedId === p.id ? (
                               <Check className="h-3.5 w-3.5" />
@@ -323,25 +332,25 @@ export default function ProjectsPage() {
             </div>
           </div>
 
-          {/* Bottom Right: Quick Integration Code */}
-          <div className="rounded-[24px] bg-[#F6F8FA] p-6 space-y-4">
+          {/* Code Snippet Card */}
+          <div className="rounded-[18px] bg-white p-6 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Code2 className="h-5 w-5 text-[#1B8083]" />
-                <h3 className="text-base font-bold text-[#1E293B]">
-                  Mã Kết Nối Chatbot Trang Web (OpenAI SDK)
+                <Code2 className="h-5 w-5 text-[#4B3B9B]" />
+                <h3 className="text-base font-bold text-[#1A1A2E]">
+                  Mã Kết Nối Chatbot (OpenAI SDK)
                 </h3>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-full bg-white p-1 shadow-sm text-xs">
+                <div className="inline-flex rounded-full bg-[#F4F2FB] p-1 text-xs">
                   <button
                     type="button"
                     onClick={() => setSnippetLang("python")}
                     className={`px-3 py-1 rounded-full font-semibold transition ${
                       snippetLang === "python"
-                        ? "bg-[#1B8083] text-white"
-                        : "text-[#64748B] hover:text-[#1E293B]"
+                        ? "bg-[#4B3B9B] text-white"
+                        : "text-[#8E8EA9] hover:text-[#1A1A2E]"
                     }`}
                   >
                     Python
@@ -351,8 +360,8 @@ export default function ProjectsPage() {
                     onClick={() => setSnippetLang("node")}
                     className={`px-3 py-1 rounded-full font-semibold transition ${
                       snippetLang === "node"
-                        ? "bg-[#1B8083] text-white"
-                        : "text-[#64748B] hover:text-[#1E293B]"
+                        ? "bg-[#4B3B9B] text-white"
+                        : "text-[#8E8EA9] hover:text-[#1A1A2E]"
                     }`}
                   >
                     Node.js
@@ -362,7 +371,7 @@ export default function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => handleCopy(activeSnippet, "sdk-snippet")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#105E62] hover:bg-[#1B8083] text-white text-xs font-semibold transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition"
                 >
                   {copiedId === "sdk-snippet" ? (
                     <>
@@ -377,7 +386,7 @@ export default function ProjectsPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-4 font-mono text-xs text-[#1E293B] overflow-x-auto leading-relaxed shadow-sm">
+            <div className="bg-[#F8F7FC] rounded-2xl p-4 font-mono text-xs text-[#1A1A2E] overflow-x-auto leading-relaxed">
               {activeLines.map((line, idx) => {
                 const isHighlighted =
                   line.includes("base_url=") ||
@@ -389,7 +398,7 @@ export default function ProjectsPage() {
                     key={idx}
                     className={
                       isHighlighted
-                        ? "bg-[#E6F6F3] border-l-[3px] border-[#1B8083] pl-2.5 -ml-2.5 pr-2 py-0.5 rounded-r font-semibold text-[#105E62]"
+                        ? "bg-[#38D9D6]/20 border-l-[3px] border-[#38D9D6] pl-2.5 -ml-2.5 pr-2 py-0.5 rounded-r font-semibold text-[#1A1A2E]"
                         : ""
                     }
                   >

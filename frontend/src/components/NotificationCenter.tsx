@@ -211,21 +211,19 @@ export function NotificationCenter() {
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
-          className={`relative w-9 h-9 rounded-full flex items-center justify-center transition ${
-            isOpen
-              ? "bg-white text-[#2E4455]"
-              : "bg-white/10 text-white hover:bg-white/20"
+          className={`relative w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(75,59,155,0.16)] transition hover:scale-105 ${
+            isOpen ? "ring-2 ring-[#4B3B9B]" : ""
           }`}
           aria-label="Cảnh báo bảo mật"
         >
           <Bell
-            className={`h-4 w-4 ${
+            className={`h-4 w-4 text-[#4B3B9B] ${
               hasUnreadCritical ? "animate-pulse" : ""
             }`}
           />
           {unreadCount > 0 && (
             <span
-              className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#F58634] text-white text-[10px] font-bold flex items-center justify-center shadow tabular-nums ${
+              className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF5A5F] text-white text-[10px] font-bold flex items-center justify-center shadow tabular-nums ${
                 hasUnreadCritical ? "animate-pulse" : ""
               }`}
             >
@@ -236,14 +234,14 @@ export function NotificationCenter() {
 
         {/* Dropdown Drawer */}
         {isOpen && (
-          <div className="absolute right-0 top-12 w-80 sm:w-96 rounded-[24px] bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden text-[#1E293B]">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-[#F6F8FA]">
+          <div className="absolute right-0 top-12 w-80 sm:w-96 rounded-[24px] bg-white shadow-[0_20px_50px_-12px_rgba(75,59,155,0.28)] z-50 overflow-hidden text-[#1A1A2E]">
+            <div className="px-5 py-3.5 flex items-center justify-between bg-[#F8F7FC]">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#1E293B]">
+                <span className="text-sm font-bold text-[#1A1A2E]">
                   Cảnh báo bảo mật
                 </span>
                 {unreadCount > 0 && (
-                  <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#FCEAE0] text-[#F58634] tabular-nums">
+                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] tabular-nums">
                     {unreadCount} mới
                   </span>
                 )}
@@ -252,7 +250,7 @@ export function NotificationCenter() {
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1 text-[11px] text-[#1B8083] hover:text-[#105E62] font-semibold"
+                className="inline-flex items-center gap-1 text-[11px] text-[#4B3B9B] hover:text-[#3D2F82] font-semibold"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 Đánh dấu đã đọc tất cả
@@ -260,14 +258,14 @@ export function NotificationCenter() {
             </div>
 
             {desktopPerm === "default" && (
-              <div className="px-4 py-2.5 bg-[#E6F4F4] border-b border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-[#105E62] font-medium">
+              <div className="px-4 py-2.5 bg-[#EDEAF8] flex items-center justify-between text-xs">
+                <span className="text-[#4B3B9B] font-medium">
                   Bật thông báo trên màn hình Desktop?
                 </span>
                 <button
                   type="button"
                   onClick={requestDesktopPermission}
-                  className="px-2.5 py-1 rounded-full bg-[#1B8083] text-white hover:bg-[#105E62] font-semibold text-[11px] transition"
+                  className="px-2.5 py-1 rounded-full bg-[#4B3B9B] text-white hover:bg-[#3D2F82] font-semibold text-[11px] transition"
                 >
                   Cho phép
                 </button>
@@ -276,7 +274,7 @@ export function NotificationCenter() {
 
             <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
               {notifications.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#64748B]">
+                <div className="p-8 text-center text-xs text-[#8E8EA9]">
                   Chưa có cảnh báo bảo mật nào được ghi nhận.
                 </div>
               ) : (
@@ -295,17 +293,17 @@ export function NotificationCenter() {
                       className={`p-3.5 cursor-pointer transition-colors ${
                         !item.is_read
                           ? isCritical
-                            ? "bg-rose-50 hover:bg-rose-100/70"
-                            : "bg-[#FCEAE0]/60 hover:bg-[#FCEAE0]"
-                          : "hover:bg-[#F6F8FA] opacity-75"
+                            ? "bg-[#FF5A5F]/10 hover:bg-[#FF5A5F]/15"
+                            : "bg-[#EDEAF8]/60 hover:bg-[#EDEAF8]"
+                          : "hover:bg-[#F8F7FC] opacity-75"
                       }`}
                     >
                       <div className="flex items-start gap-3">
                         <div
                           className={`mt-0.5 p-2 rounded-xl shrink-0 ${
                             isCritical
-                              ? "bg-rose-100 text-rose-600"
-                              : "bg-[#FCEAE0] text-[#F58634]"
+                              ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                              : "bg-[#4B3B9B]/10 text-[#4B3B9B]"
                           }`}
                         >
                           {isCritical ? (
@@ -320,26 +318,26 @@ export function NotificationCenter() {
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                 isCritical
-                                  ? "bg-rose-100 text-rose-700"
-                                  : "bg-[#FCEAE0] text-[#F58634]"
+                                  ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                                  : "bg-[#4B3B9B]/10 text-[#4B3B9B]"
                               }`}
                             >
                               {isCritical ? "NGUY HIỂM" : "CẢNH BÁO"}
                             </span>
-                            <span className="text-[11px] text-[#64748B]">
+                            <span className="text-[11px] text-[#8E8EA9]">
                               {formatRelativeTime(item.created_at)}
                             </span>
                           </div>
 
-                          <div className="text-xs font-bold text-[#1E293B] mt-1">
+                          <div className="text-xs font-bold text-[#1A1A2E] mt-1">
                             {item.title}
                           </div>
-                          <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed break-words">
+                          <p className="text-xs text-[#8E8EA9] mt-0.5 leading-relaxed break-words">
                             {item.message}
                           </p>
 
                           {(item.metadata?.ip || loc) && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#64748B]">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#8E8EA9]">
                               {item.metadata?.ip && (
                                 <span>IP: {item.metadata.ip}</span>
                               )}
@@ -356,7 +354,7 @@ export function NotificationCenter() {
                         {!item.is_read && (
                           <span
                             className={`h-2 w-2 rounded-full shrink-0 mt-1.5 ${
-                              isCritical ? "bg-rose-500" : "bg-[#F58634]"
+                              isCritical ? "bg-[#FF5A5F]" : "bg-[#4B3B9B]"
                             }`}
                           />
                         )}
@@ -378,21 +376,23 @@ export function NotificationCenter() {
             return (
               <div
                 key={toast.id}
-                className={`pointer-events-auto rounded-2xl border p-4 shadow-xl transition-all ${
+                className={`pointer-events-auto rounded-[18px] p-4 shadow-[0_16px_40px_-8px_rgba(75,59,155,0.28)] transition-all bg-white ${
                   isCritical
-                    ? "bg-rose-50 border-rose-300 text-rose-950"
-                    : "bg-[#FCEAE0] border-[#F58634]/50 text-[#1E293B]"
+                    ? "ring-2 ring-[#FF5A5F]"
+                    : "ring-2 ring-[#4B3B9B]/40"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   {isCritical ? (
-                    <Siren className="h-4 w-4 text-rose-600 shrink-0 mt-0.5 animate-pulse" />
+                    <Siren className="h-4 w-4 text-[#FF5A5F] shrink-0 mt-0.5 animate-pulse" />
                   ) : (
-                    <AlertTriangle className="h-4 w-4 text-[#F58634] shrink-0 mt-0.5" />
+                    <AlertTriangle className="h-4 w-4 text-[#4B3B9B] shrink-0 mt-0.5" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-bold">{toast.title}</div>
-                    <p className="text-xs opacity-85 mt-0.5 line-clamp-2">
+                    <div className="text-xs font-bold text-[#1A1A2E]">
+                      {toast.title}
+                    </div>
+                    <p className="text-xs text-[#8E8EA9] mt-0.5 line-clamp-2">
                       {toast.message}
                     </p>
                   </div>
@@ -401,7 +401,7 @@ export function NotificationCenter() {
                     onClick={() =>
                       setToasts((prev) => prev.filter((t) => t.id !== toast.id))
                     }
-                    className="opacity-60 hover:opacity-100"
+                    className="text-[#8E8EA9] hover:text-[#1A1A2E]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

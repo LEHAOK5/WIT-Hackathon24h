@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WIT-Gate | Cổng Bảo Vệ AI & Bẫy Mật Chủ Động",
+  title: "WIT-Gate | AI Defense & Active Honeypot",
   description:
-    "Hệ thống Reverse Proxy bảo vệ mô hình AI tương thích OpenAI SDK, phát hiện Prompt Injection 2 tầng và truy vết kẻ tấn công bằng Canary Token.",
+    "Cổng bảo vệ mô hình AI tương thích OpenAI SDK, phát hiện Prompt Injection 2 tầng và truy vết kẻ tấn công bằng Canary Token.",
 };
 
 export default function RootLayout({
@@ -28,7 +28,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body
-        className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-[#2E4455] text-[#1E293B] antialiased`}
+        className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-[#F2EFFA] text-[#1A1A2E] antialiased`}
       >
         <PortalProvider>
           <AppShell>{children}</AppShell>

@@ -5,20 +5,18 @@
 @layer base {
   html,
   body {
-    background-color: #2E4455;
-    color: #1E293B;
+    background-color: #F2EFFA;
+    color: #1A1A2E;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-.hero-teal-gradient {
-  background: linear-gradient(
-    125deg,
-    #137679 0%,
-    #2C9B9C 52%,
-    #C9CBB8 84%,
-    #E8D5C4 100%
-  );
+.fintech-canvas-bg {
+  background-color: #FFFFFF;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(75, 59, 155, 0.03) 0%, transparent 45%),
+    radial-gradient(circle at 88% 80%, rgba(56, 217, 214, 0.04) 0%, transparent 45%),
+    linear-gradient(180deg, #FFFFFF 0%, #F8F7FC 100%);
 }
 
 /* Custom sleek scrollbar */
@@ -28,14 +26,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F6F8FA;
+  background: #F8F7FC;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #D8D4EB;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #4B3B9B;
 }
