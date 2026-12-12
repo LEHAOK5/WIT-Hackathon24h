@@ -223,14 +223,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             href="/"
             className="px-5 flex items-center gap-3 group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center shrink-0">
-              <Shield className="h-5 w-5 text-[#38BDF8]" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+              <Shield className="h-5 w-5" />
             </div>
             <div>
               <div className="text-base font-extrabold text-[#0F172A] tracking-tight leading-none">
                 WIT-Gate
               </div>
-              <div className="text-[11px] font-medium text-[#475569] mt-1">
+              <div className="text-[11px] font-medium text-[#64748B] mt-1">
                 AI Defense Portal
               </div>
             </div>
@@ -247,13 +247,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   scroll={false}
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition-all ${
                     item.active
-                      ? "bg-blue-50 text-blue-700 font-semibold border-l-4 border-[#1565C0] shadow-[0_2px_10px_rgba(21,101,192,0.08)]"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-[#1565C0] font-medium border-l-4 border-transparent"
+                      ? "bg-sky-50 text-[#2563EB] font-semibold border-l-4 border-[#2563EB] shadow-[0_2px_10px_rgba(37,99,235,0.08)]"
+                      : "text-[#475569] hover:bg-[#F4F8FD] hover:text-[#2563EB] font-medium border-l-4 border-transparent"
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      item.active ? "text-[#1565C0]" : "text-slate-400"
+                      item.active ? "text-[#2563EB]" : "text-slate-400"
                     }`}
                   />
                   <span className="truncate">{item.label}</span>
@@ -264,7 +264,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleCopyEndpoint}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs text-slate-600 hover:bg-slate-50 hover:text-[#1565C0] font-medium border-l-4 border-transparent transition-all text-left"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs text-[#475569] hover:bg-[#F4F8FD] hover:text-[#2563EB] font-medium border-l-4 border-transparent transition-all text-left"
             >
               {copiedEndpoint ? (
                 <Check className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -295,7 +295,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <span>Trang Super Admin</span>
           </Link>
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
             Hệ thống bảo vệ đang bật
           </div>
         </div>
@@ -303,19 +306,26 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Main Content + Right Canary Panel */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* Topbar (Editorial Tech White) */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Topbar (Translucent White) */}
+        <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0">
+            <Link
+              href="/"
+              title="Quay lại Trang chủ"
+              className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0"
+            >
               <Shield className="h-4 w-4" />
-            </div>
+            </Link>
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 <h1 className="text-sm sm:text-base font-bold text-[#0F172A] tracking-tight truncate">
                   Chào mừng trở lại, {currentUser?.full_name || "Team WIT"}!
                 </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+                  </span>
                   Trực tuyến
                 </span>
               </div>
@@ -414,7 +424,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </main>
 
           {/* Right Panel: Canary Forensics */}
-          <aside className="xl:col-span-3 bg-[#F8FBFF] border-t xl:border-t-0 xl:border-l border-blue-100 p-5 flex flex-col justify-between gap-6">
+          <aside className="xl:col-span-3 bg-[#F4F8FD] border-t xl:border-t-0 xl:border-l border-slate-200 p-5 flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -501,7 +511,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                           </div>
                         </div>
                         {c.is_triggered && (
-                          <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+                          <span className="relative flex h-2.5 w-2.5 shrink-0">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
+                          </span>
                         )}
                       </Link>
                     );

@@ -287,7 +287,7 @@ export function NotificationCenter() {
 
             <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
               {notifications.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#8E8EA9]">
+                <div className="p-8 text-center text-xs text-[#64748B]">
                   Chưa có cảnh báo bảo mật nào được ghi nhận.
                 </div>
               ) : (
@@ -306,17 +306,17 @@ export function NotificationCenter() {
                       className={`p-3.5 cursor-pointer transition-colors ${
                         !item.is_read
                           ? isCritical
-                            ? "bg-[#FF5A5F]/10 hover:bg-[#FF5A5F]/15"
-                            : "bg-[#EDEAF8]/60 hover:bg-[#EDEAF8]"
-                          : "hover:bg-[#F8F7FC] opacity-75"
+                            ? "bg-rose-50/70 hover:bg-rose-50"
+                            : "bg-sky-50/70 hover:bg-sky-50"
+                          : "hover:bg-[#F8FAFC] opacity-80"
                       }`}
                     >
                       <div className="flex items-start gap-3">
                         <div
-                          className={`mt-0.5 p-2 rounded-xl shrink-0 ${
+                          className={`mt-0.5 p-2 rounded-full shrink-0 ${
                             isCritical
-                              ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                              : "bg-[#4B3B9B]/10 text-[#4B3B9B]"
+                              ? "bg-rose-50 text-rose-600"
+                              : "bg-amber-50 text-amber-600"
                           }`}
                         >
                           {isCritical ? (
@@ -329,51 +329,51 @@ export function NotificationCenter() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
                                 isCritical
-                                  ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                  : "bg-[#4B3B9B]/10 text-[#4B3B9B]"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                                  : "bg-amber-50 text-amber-700 border-amber-200"
                               }`}
                             >
                               {isCritical ? "BÁO ĐỘNG ĐỎ" : "CẢNH BÁO BẪY"}
                             </span>
-                            <span className="text-[11px] text-[#8E8EA9]">
+                            <span className="text-[11px] text-[#64748B]">
                               {formatRelativeTime(item.created_at)}
                             </span>
                           </div>
 
-                          <div className="text-xs font-bold text-[#1A1A2E] mt-1.5">
+                          <div className="text-xs font-bold text-[#0F172A] mt-1.5">
                             {humanizeNotificationText(item.title)}
                           </div>
-                          <p className="text-xs text-[#64748B] mt-1 leading-relaxed break-words">
+                          <p className="text-xs text-[#475569] mt-1 leading-relaxed break-words">
                             {humanizeNotificationText(item.message)}
                           </p>
 
                           {(item.metadata?.session_id || item.metadata?.ip || loc) && (
                             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
                               {item.metadata?.session_id && (
-                                <span className="px-2 py-0.5 rounded-full bg-[#F4F2FB] text-[#4B3B9B] font-semibold">
+                                <span className="px-2 py-0.5 rounded-full bg-sky-50 text-[#2563EB] font-semibold">
                                   Phiên: {item.metadata.session_id}
                                 </span>
                               )}
                               {item.metadata?.ip && (
-                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#1A1A2E]">
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#0F172A]">
                                   IP: {item.metadata.ip}
                                 </span>
                               )}
                               {loc && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#38D9D6]/15 text-[#105E62]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-[#1565C0]">
                                   <Globe className="h-3 w-3" />
                                   {loc}
                                 </span>
                               )}
                               {item.metadata?.screen && (
-                                <span className="px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B]">
+                                <span className="px-2 py-0.5 rounded-full bg-[#F4F8FD] text-[#1565C0]">
                                   Màn hình: {item.metadata.screen}
                                 </span>
                               )}
                               {item.metadata?.triggered_at && (
-                                <span className="px-2 py-0.5 rounded-full bg-[#FF5A5F]/10 text-[#FF5A5F]">
+                                <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600">
                                   {new Date(
                                     item.metadata.triggered_at
                                   ).toLocaleString("vi-VN", {
@@ -394,7 +394,7 @@ export function NotificationCenter() {
                         {!item.is_read && (
                           <span
                             className={`h-2 w-2 rounded-full shrink-0 mt-1.5 ${
-                              isCritical ? "bg-[#FF5A5F]" : "bg-[#4B3B9B]"
+                              isCritical ? "bg-rose-500" : "bg-[#2563EB]"
                             }`}
                           />
                         )}
@@ -416,23 +416,23 @@ export function NotificationCenter() {
             return (
               <div
                 key={toast.id}
-                className={`pointer-events-auto rounded-[18px] p-4 shadow-[0_16px_40px_-8px_rgba(75,59,155,0.28)] transition-all bg-white ${
+                className={`pointer-events-auto rounded-2xl p-4 shadow-[0_16px_40px_-8px_rgba(21,101,192,0.22)] transition-all bg-white ${
                   isCritical
-                    ? "ring-2 ring-[#FF5A5F]"
-                    : "ring-2 ring-[#4B3B9B]/40"
+                    ? "ring-2 ring-rose-500"
+                    : "ring-2 ring-[#2563EB]/40"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   {isCritical ? (
-                    <Siren className="h-4 w-4 text-[#FF5A5F] shrink-0 mt-0.5 animate-pulse" />
+                    <Siren className="h-4 w-4 text-rose-600 shrink-0 mt-0.5 animate-pulse" />
                   ) : (
-                    <AlertTriangle className="h-4 w-4 text-[#4B3B9B] shrink-0 mt-0.5" />
+                    <AlertTriangle className="h-4 w-4 text-[#2563EB] shrink-0 mt-0.5" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-bold text-[#1A1A2E]">
+                    <div className="text-xs font-bold text-[#0F172A]">
                       {toast.title}
                     </div>
-                    <p className="text-xs text-[#8E8EA9] mt-0.5 line-clamp-2">
+                    <p className="text-xs text-[#64748B] mt-0.5 line-clamp-2">
                       {toast.message}
                     </p>
                   </div>
@@ -441,7 +441,7 @@ export function NotificationCenter() {
                     onClick={() =>
                       setToasts((prev) => prev.filter((t) => t.id !== toast.id))
                     }
-                    className="text-[#8E8EA9] hover:text-[#1A1A2E]"
+                    className="text-[#64748B] hover:text-[#0F172A]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

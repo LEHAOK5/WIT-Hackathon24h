@@ -559,7 +559,7 @@ export default function ProjectsPage() {
               <p className="text-[11px] text-[#6B6B85]">
                 Dán vào thẻ <code className="font-mono text-[#B91C1C]">&lt;head&gt;</code> của website để tự động khóa toàn trang khi thiết bị bị ban (cung cấp <code className="font-mono">window.WIT_GATE_DEVICE_ID</code> &amp; <code className="font-mono">window.WITGateLockout()</code>).
               </p>
-              <div className="bg-white border border-[#FF5A5F]/20 rounded-xl px-3 py-2 font-mono text-[11px] text-[#0F172A] overflow-x-auto whitespace-nowrap">
+              <div className="bg-[#0F172A] border border-slate-800 rounded-xl px-3.5 py-2.5 font-mono text-[11px] text-sky-200 overflow-x-auto whitespace-nowrap shadow-inner">
                 {`<script src="${API_BASE_URL}/sdk/guard.js?key=${activeApiKey}"></script>`}
               </div>
             </div>

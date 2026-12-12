@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { PortalProvider } from "@/components/PortalContext";
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-jakarta",
+  weight: ["400", "500", "600", "700", "800"],
+});
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],
@@ -28,7 +34,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body
-        className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-[#F2EFFA] text-[#1A1A2E] antialiased`}
+        className={`${jakarta.variable} ${inter.variable} ${jetbrainsMono.variable} font-sans bg-[#FFFFFF] text-[#0F172A] antialiased`}
       >
         <PortalProvider>
           <AppShell>{children}</AppShell>

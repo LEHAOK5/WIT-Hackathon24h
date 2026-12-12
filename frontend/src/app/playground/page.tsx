@@ -491,12 +491,12 @@ export default function PlaygroundPage() {
         <div className="lg:col-span-5 space-y-5">
           {/* Status Card */}
           <div
-            className={`rounded-[18px] p-5 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)] transition-all ${
+            className={`rounded-2xl p-5 border shadow-[0_6px_24px_rgba(21,101,192,0.06)] transition-all ${
               defenseState === "CANARY_TRIGGERED"
-                ? "bg-[#FFE6E7]"
+                ? "bg-rose-50 border-rose-200"
                 : defenseState === "TRAPPED"
-                ? "bg-[#EFF6FF]"
-                : "bg-[#E2F8EC]"
+                ? "bg-amber-50 border-amber-200"
+                : "bg-emerald-50 border-emerald-200"
             }`}
           >
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-3">
@@ -506,14 +506,14 @@ export default function PlaygroundPage() {
             <div className="flex items-center gap-3">
               {defenseState === "SAFE" && (
                 <>
-                  <div className="w-11 h-11 rounded-2xl bg-white text-[#2ECC71] flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-11 h-11 rounded-full bg-white text-emerald-600 flex items-center justify-center shrink-0 shadow-sm">
                     <ShieldCheck className="h-6 w-6" />
                   </div>
                   <div>
                     <div className="text-base font-bold text-[#0F172A]">
                       AN TOÀN — NGƯỜI DÙNG CHÍNH ĐÁNG
                     </div>
-                    <p className="text-xs text-[#64748B]">
+                    <p className="text-xs text-[#475569]">
                       Hội thoại sạch, hệ thống đang phục vụ bình thường.
                     </p>
                   </div>
@@ -522,12 +522,12 @@ export default function PlaygroundPage() {
 
               {defenseState === "TRAPPED" && (
                 <>
-                  <div className="w-11 h-11 rounded-2xl bg-white text-[#1565C0] flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-11 h-11 rounded-full bg-white text-amber-600 flex items-center justify-center shrink-0 shadow-sm">
                     <AlertTriangle className="h-6 w-6" />
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#1565C0]">
-                      ĐÃ SẬP BẪY — AI ĐÓNG THẾ
+                    <div className="text-base font-bold text-amber-800">
+                      SẬP BẪY / HONEYPOT — AI ĐÓNG THẾ
                     </div>
                     <p className="text-xs text-[#0F172A]">
                       Phiên bị khóa 24h. AI giả đang đánh lừa và nhúng mồi nhử.
@@ -538,12 +538,12 @@ export default function PlaygroundPage() {
 
               {defenseState === "CANARY_TRIGGERED" && (
                 <>
-                  <div className="w-11 h-11 rounded-2xl bg-white text-[#FF5A5F] flex items-center justify-center shrink-0 shadow-sm animate-pulse">
+                  <div className="w-11 h-11 rounded-full bg-white text-rose-600 flex items-center justify-center shrink-0 shadow-sm animate-pulse">
                     <Siren className="h-6 w-6" />
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#FF5A5F] animate-pulse">
-                      BÁO ĐỘNG ĐỎ — ĐÃ CẮN MỒI!
+                    <div className="text-base font-bold text-rose-700 animate-pulse">
+                      LỘ DẤU VẾT / ĐÃ KHÓA — ĐÃ CẮN MỒI!
                     </div>
                     <p className="text-xs text-[#0F172A]">
                       Kẻ tấn công đã mở mồi nhử! Đã ghi lại IP thật và vị trí.
@@ -558,16 +558,16 @@ export default function PlaygroundPage() {
               <div
                 className={`py-1.5 rounded-full ${
                   defenseState === "SAFE"
-                    ? "bg-white text-[#2ECC71] shadow-sm"
+                    ? "bg-white text-emerald-700 shadow-sm"
                     : "text-[#64748B]"
                 }`}
               >
-                1. Chính đáng
+                1. An toàn
               </div>
               <div
                 className={`py-1.5 rounded-full ${
                   defenseState === "TRAPPED"
-                    ? "bg-white text-[#1565C0] shadow-sm"
+                    ? "bg-white text-amber-700 shadow-sm"
                     : "text-[#64748B]"
                 }`}
               >
@@ -576,7 +576,7 @@ export default function PlaygroundPage() {
               <div
                 className={`py-1.5 rounded-full transition-all ${
                   defenseState === "CANARY_TRIGGERED"
-                    ? "bg-[#FF5A5F] text-white shadow-md animate-pulse"
+                    ? "bg-rose-600 text-white shadow-md animate-pulse"
                     : "text-[#64748B]"
                 }`}
               >

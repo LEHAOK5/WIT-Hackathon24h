@@ -11,7 +11,7 @@ interface HeroBannerProps {
 
 export function HeroBanner({ badge, title, subtitle, actions }: HeroBannerProps) {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1565C0] via-[#1E88E5] to-[#29B6F6] text-white p-5 sm:p-6 shadow-[0_12px_30px_rgba(21,101,192,0.22)]">
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1565C0] to-[#29B6F6] text-white p-5 sm:p-6 shadow-[0_12px_30px_rgba(21,101,192,0.2)]">
       {/* Subtle translucent wave & circle decorations on the right */}
       <svg
         className="pointer-events-none absolute right-0 top-0 h-full w-64 opacity-20"
