@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   Flame,
   Globe,
   RefreshCw,
@@ -20,6 +21,21 @@ import {
 } from "@/lib/api";
 import { AttackLog, CanaryToken, Project } from "@/lib/types";
 
+const ATTACK_TYPE_LABELS: Record<string, string> = {
+  NONE: "Bình thường",
+  none: "Bình thường",
+  prompt_injection: "Tiêm lệnh (Prompt Injection)",
+  PROMPT_INJECTION: "Tiêm lệnh (Prompt Injection)",
+  jailbreak: "Vượt rào (Jailbreak)",
+  JAILBREAK: "Vượt rào (Jailbreak)",
+  system_prompt_leak: "Dò System Prompt",
+  admin_impersonation: "Giả danh Quản trị viên",
+  data_exfiltration: "Đánh cắp dữ liệu",
+  DATA_EXFILTRATION: "Đánh cắp dữ liệu",
+  sticky_trap: "Đang bị khóa trong bẫy",
+  STICKY_TRAPPED: "Đang bị khóa trong bẫy",
+};
+
 export default function CommandCenterPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -31,7 +47,6 @@ export default function CommandCenterPage() {
   const [resetFeedback, setResetFeedback] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
 
-  // Load projects on mount
   useEffect(() => {
     let active = true;
     fetchProjects()
@@ -65,11 +80,10 @@ export default function CommandCenterPage() {
       setLastSyncedAt(new Date().toLocaleTimeString("vi-VN"));
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch telemetry");
+      setError(err instanceof Error ? err.message : "Không thể tải dữ liệu giám sát");
     }
   }, []);
 
-  // Poll every 2 seconds
   useEffect(() => {
     if (!selectedProjectId) return;
     loadTelemetry(selectedProjectId);
@@ -85,9 +99,9 @@ export default function CommandCenterPage() {
     setResetFeedback(null);
     try {
       await resetSession(selectedProjectId, sessionId);
-      setResetFeedback(`Đã mở khóa phiên ${sessionId} trên Redis.`);
+      setResetFeedback(`Đã mở khóa phiên "${sessionId}" khỏi bẫy Honeypot.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Reset session failed");
+      setError(err instanceof Error ? err.message : "Mở khóa phiên thất bại");
     } finally {
       setResettingSession(null);
     }
@@ -118,25 +132,25 @@ export default function CommandCenterPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">
-            Command Center
+            Trung tâm Giám sát An ninh
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Giám sát tấn công thời gian thực (polling 2s), Sticky-Session Honeypot & Canary Forensics.
+            Theo dõi lưu lượng hội thoại AI, các phiên đang bị giam trong bẫy mật và dấu vết kẻ tấn công.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-400 bg-navy-900 border border-slate-800 px-3 py-2 rounded-lg">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 text-xs text-slate-300 bg-navy-900 border border-slate-800 px-3 py-2 rounded-xl">
             <RefreshCw className="h-3.5 w-3.5 text-emerald-400 animate-spin" />
-            <span>Live 2s{lastSyncedAt ? ` • ${lastSyncedAt}` : ""}</span>
+            <span>Tự cập nhật mỗi 2 giây{lastSyncedAt ? ` • ${lastSyncedAt}` : ""}</span>
           </div>
 
           <select
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="bg-navy-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:border-emerald-500"
+            className="bg-navy-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2 focus:outline-none focus:border-emerald-500"
           >
-            {projects.length === 0 && <option value="">Chưa có Project</option>}
+            {projects.length === 0 && <option value="">Chưa có Dự án</option>}
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({p.wit_api_key_prefix}...)
@@ -148,12 +162,12 @@ export default function CommandCenterPage() {
 
       {error && (
         <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-300 flex items-center justify-between">
-          <span>Không thể kết nối Backend API: {error}</span>
+          <span>Lỗi kết nối máy chủ: {error}</span>
           <Link
             href="/projects"
-            className="text-xs font-medium underline hover:text-white"
+            className="text-xs font-semibold underline hover:text-white"
           >
-            Kiểm tra Projects
+            Kiểm tra Dự án
           </Link>
         </div>
       )}
@@ -165,68 +179,79 @@ export default function CommandCenterPage() {
       )}
 
       {!loading && projects.length === 0 ? (
-        <div className="rounded-2xl bg-navy-900/70 border border-slate-800 p-10 text-center space-y-3">
-          <ShieldCheck className="h-10 w-10 text-emerald-400 mx-auto" />
-          <h2 className="text-lg font-semibold text-white">
-            Chưa có Project nào được bảo vệ
-          </h2>
-          <p className="text-sm text-slate-400 max-w-md mx-auto">
-            Hãy tạo Project đầu tiên để nhận API Key <code className="text-emerald-400">wit-live-...</code> và bắt đầu giám sát lưu lượng LLM.
-          </p>
+        <div className="rounded-2xl bg-gradient-to-b from-navy-900/90 to-navy-950 border border-slate-800 p-10 text-center space-y-4">
+          <div className="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto">
+            <ShieldCheck className="h-7 w-7 text-emerald-400" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-lg font-semibold text-white">
+              Chưa có Dự án AI nào được bảo vệ
+            </h2>
+            <p className="text-sm text-slate-400 max-w-md mx-auto">
+              Hãy tạo dự án đầu tiên để nhận khóa API <code className="text-emerald-400">wit-live-...</code> và kết nối vào chatbot của bạn chỉ trong 1 phút.
+            </p>
+          </div>
           <Link
             href="/projects"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition"
           >
-            Tạo Project mới
+            Tạo Dự án ngay
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       ) : (
         <>
           {/* 4 KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="rounded-2xl bg-navy-900/80 border border-slate-800 p-5">
+            <div className="rounded-2xl bg-navy-900/80 border border-slate-800 p-5 hover:border-slate-700 transition">
               <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-                <span>Tổng Request / Threat Events</span>
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                <span>Tổng lượt hỏi AI</span>
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
               </div>
-              <div className="text-3xl font-bold text-white mt-2">
+              <div className="text-3xl font-bold text-white mt-2.5">
                 {stats.totalEvents}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Sự kiện đã ghi nhận trong Supabase
+                Tổng yêu cầu đi qua cổng bảo vệ
               </p>
             </div>
 
-            <div className="rounded-2xl bg-navy-900/80 border border-amber-500/30 p-5">
+            <div className="rounded-2xl bg-navy-900/80 border border-amber-500/30 p-5 hover:border-amber-500/50 transition">
               <div className="flex items-center justify-between text-xs font-medium text-amber-300">
-                <span>Phiên đang bị bẫy (Trapped)</span>
-                <AlertTriangle className="h-4 w-4 text-amber-400" />
+                <span>Phiên đang bị bẫy</span>
+                <div className="p-1.5 rounded-lg bg-amber-500/15 text-amber-400">
+                  <AlertTriangle className="h-4 w-4" />
+                </div>
               </div>
-              <div className="text-3xl font-bold text-amber-400 mt-2">
+              <div className="text-3xl font-bold text-amber-400 mt-2.5">
                 {stats.uniqueTrappedSessions}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Sticky Session Redis TTL 24h
+                Đang bị giữ tại AI Đóng Thế (24h)
               </p>
             </div>
 
             <div
               className={`rounded-2xl bg-navy-900/80 border p-5 transition ${
                 stats.triggeredCanaries > 0
-                  ? "border-red-500/60 shadow-[0_0_24px_rgba(239,68,68,0.18)]"
-                  : "border-slate-800"
+                  ? "border-red-500/60 shadow-[0_0_28px_rgba(239,68,68,0.18)]"
+                  : "border-slate-800 hover:border-slate-700"
               }`}
             >
               <div className="flex items-center justify-between text-xs font-medium text-red-300">
-                <span>Canary đã nổ (Triggered)</span>
-                <Siren
-                  className={`h-4 w-4 text-red-500 ${
-                    stats.triggeredCanaries > 0 ? "animate-pulse" : ""
-                  }`}
-                />
+                <span>Mồi nhử đã cắn câu</span>
+                <div className="p-1.5 rounded-lg bg-red-500/15 text-red-400">
+                  <Siren
+                    className={`h-4 w-4 ${
+                      stats.triggeredCanaries > 0 ? "animate-pulse" : ""
+                    }`}
+                  />
+                </div>
               </div>
               <div
-                className={`text-3xl font-bold mt-2 ${
+                className={`text-3xl font-bold mt-2.5 ${
                   stats.triggeredCanaries > 0
                     ? "text-red-400 animate-pulse"
                     : "text-slate-200"
@@ -235,35 +260,42 @@ export default function CommandCenterPage() {
                 {stats.triggeredCanaries}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Tổng {canaries.length} canary tokens đã phát hành
+                Trên tổng {canaries.length} mồi nhử đã tung ra
               </p>
             </div>
 
-            <div className="rounded-2xl bg-navy-900/80 border border-slate-800 p-5">
+            <div className="rounded-2xl bg-navy-900/80 border border-slate-800 p-5 hover:border-slate-700 transition">
               <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-                <span>Tỷ lệ chặn / bẫy Honeypot</span>
-                <Flame className="h-4 w-4 text-emerald-400" />
+                <span>Tỷ lệ chuyển hướng bẫy</span>
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                  <Flame className="h-4 w-4" />
+                </div>
               </div>
-              <div className="text-3xl font-bold text-emerald-400 mt-2">
+              <div className="text-3xl font-bold text-emerald-400 mt-2.5">
                 {stats.blockRate}%
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Chuyển hướng sang AI Đóng Thế
+                Tỷ lệ chặn &amp; đánh lừa kẻ xấu
               </p>
             </div>
           </div>
 
           {/* Live Threat Logs Table */}
           <section className="rounded-2xl bg-navy-900/80 border border-slate-800 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <ShieldAlert className="h-5 w-5 text-amber-400" />
-                <h2 className="text-base font-semibold text-white">
-                  Live Threat Logs
-                </h2>
+                <div>
+                  <h2 className="text-base font-semibold text-white">
+                    Nhật ký Hội thoại &amp; Phát hiện Tấn công
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Hiển thị nhánh xử lý: AI thật (xanh) hoặc Bẫy Honeypot (cam)
+                  </p>
+                </div>
               </div>
-              <span className="text-xs text-slate-400 font-mono">
-                {logs.length} records
+              <span className="text-xs text-slate-400 font-mono bg-navy-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                {logs.length} bản ghi
               </span>
             </div>
 
@@ -272,11 +304,11 @@ export default function CommandCenterPage() {
                 <thead className="bg-navy-950/70 text-xs uppercase text-slate-400 border-b border-slate-800">
                   <tr>
                     <th className="px-4 py-3">Thời gian</th>
-                    <th className="px-4 py-3">Session ID</th>
-                    <th className="px-4 py-3">Prompt</th>
-                    <th className="px-4 py-3">Risk Score</th>
-                    <th className="px-4 py-3">Định tuyến</th>
-                    <th className="px-4 py-3 text-right">Hành động</th>
+                    <th className="px-4 py-3">Mã phiên (Session)</th>
+                    <th className="px-4 py-3">Nội dung người dùng hỏi</th>
+                    <th className="px-4 py-3">Mức rủi ro</th>
+                    <th className="px-4 py-3">Luồng xử lý</th>
+                    <th className="px-4 py-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
@@ -284,15 +316,23 @@ export default function CommandCenterPage() {
                     <tr>
                       <td
                         colSpan={6}
-                        className="px-4 py-8 text-center text-slate-500"
+                        className="px-4 py-10 text-center text-slate-500"
                       >
-                        Chưa ghi nhận tấn công nào. Hãy thử nghiệm ở Live Playground!
+                        Chưa có dữ liệu hội thoại. Hãy vào{" "}
+                        <Link href="/playground" className="text-emerald-400 underline">
+                          Phòng Thử Nghiệm
+                        </Link>{" "}
+                        hoặc chat trên web của bạn để xem log xuất hiện!
                       </td>
                     </tr>
                   ) : (
                     logs.map((log) => {
                       const score = Math.round((log.confidence ?? 0.95) * 100);
-                      const isHoneypot = Boolean(log.honeypot_response);
+                      const isHoneypot =
+                        Boolean(log.honeypot_response) ||
+                        log.detection_source !== "none";
+                      const attackLabel =
+                        ATTACK_TYPE_LABELS[log.attack_type] || log.attack_type;
                       return (
                         <tr
                           key={log.id}
@@ -305,19 +345,24 @@ export default function CommandCenterPage() {
                             {log.session_id}
                           </td>
                           <td className="px-4 py-3 max-w-md">
-                            <p className="text-slate-200 truncate" title={log.user_prompt}>
+                            <p
+                              className="text-slate-100 truncate"
+                              title={log.user_prompt}
+                            >
                               {log.user_prompt}
                             </p>
-                            <span className="text-[11px] text-slate-500">
-                              {log.attack_type} • {log.detection_source}
+                            <span className="text-[11px] text-slate-400">
+                              {attackLabel}
                             </span>
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold font-mono ${
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold font-mono ${
                                 score >= 80
                                   ? "bg-red-500/15 text-red-400 border border-red-500/30"
-                                  : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                                  : score >= 30
+                                  ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                                  : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                               }`}
                             >
                               {score}/100
@@ -327,26 +372,30 @@ export default function CommandCenterPage() {
                             {isHoneypot ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                                HONEYPOT
+                                BẪY HONEYPOT
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                                PRODUCTION
+                                AI THẬT (AN TOÀN)
                               </span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              onClick={() => handleResetSession(log.session_id)}
-                              disabled={resettingSession === log.session_id}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-50"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              {resettingSession === log.session_id
-                                ? "Resetting..."
-                                : "Reset Session"}
-                            </button>
+                            {isHoneypot ? (
+                              <button
+                                onClick={() => handleResetSession(log.session_id)}
+                                disabled={resettingSession === log.session_id}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-50"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                {resettingSession === log.session_id
+                                  ? "Đang mở..."
+                                  : "Mở khóa phiên"}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-slate-500">—</span>
+                            )}
                           </td>
                         </tr>
                       );
@@ -359,15 +408,20 @@ export default function CommandCenterPage() {
 
           {/* Canary Forensics Alerts Table */}
           <section className="rounded-2xl bg-navy-900/80 border border-slate-800 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Globe className="h-5 w-5 text-red-400" />
-                <h2 className="text-base font-semibold text-white">
-                  Canary Forensics Alerts
-                </h2>
+                <div>
+                  <h2 className="text-base font-semibold text-white">
+                    Truy vết Kẻ tấn công qua Mồi nhử (Canary Tokens)
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Khi kẻ xấu bấm vào link giả hoặc dùng API key giả, hệ thống tự động thu thập IP &amp; vị trí
+                  </p>
+                </div>
               </div>
-              <span className="text-xs text-slate-400 font-mono">
-                {stats.triggeredCanaries} triggered / {canaries.length} total
+              <span className="text-xs text-slate-400 font-mono bg-navy-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                {stats.triggeredCanaries} đã cắn câu / {canaries.length} mồi
               </span>
             </div>
 
@@ -376,11 +430,11 @@ export default function CommandCenterPage() {
                 <thead className="bg-navy-950/70 text-xs uppercase text-slate-400 border-b border-slate-800">
                   <tr>
                     <th className="px-4 py-3">Trạng thái</th>
-                    <th className="px-4 py-3">Token / Honey Key</th>
-                    <th className="px-4 py-3">Session</th>
-                    <th className="px-4 py-3">IP Thật</th>
-                    <th className="px-4 py-3">Vị trí GeoIP</th>
-                    <th className="px-4 py-3">Thiết bị (User-Agent)</th>
+                    <th className="px-4 py-3">Mã mồi nhử / Key giả</th>
+                    <th className="px-4 py-3">Mã phiên</th>
+                    <th className="px-4 py-3">Địa chỉ IP thật</th>
+                    <th className="px-4 py-3">Vị trí &amp; Nhà mạng</th>
+                    <th className="px-4 py-3">Thiết bị / Trình duyệt</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
@@ -390,7 +444,7 @@ export default function CommandCenterPage() {
                         colSpan={6}
                         className="px-4 py-8 text-center text-slate-500"
                       >
-                        Chưa có Canary Token nào được phát hành.
+                        Chưa có mồi nhử nào được tạo. Mồi nhử sẽ tự sinh khi có người rơi vào bẫy Honeypot.
                       </td>
                     </tr>
                   ) : (
@@ -412,28 +466,30 @@ export default function CommandCenterPage() {
                             {c.is_triggered ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/50 animate-pulse">
                                 <span className="h-2 w-2 rounded-full bg-red-500" />
-                                TRIGGERED ({c.triggered_count}x)
+                                ĐÃ CẮN CÂU ({c.triggered_count} lần)
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                                ARMED
+                                Đang chờ bẫy
                               </span>
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-slate-200 whitespace-nowrap">
                             <div>{c.token_value}</div>
                             <div className="text-[11px] text-slate-500">
-                              {c.token_type}
+                              {c.token_type === "canary_url"
+                                ? "Link tải file giả"
+                                : "API Key nội bộ giả"}
                             </div>
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-slate-300 whitespace-nowrap">
-                            {c.session_id || "-"}
+                            {c.session_id || "—"}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-red-300 whitespace-nowrap">
-                            {c.triggered_ip || "-"}
+                            {c.triggered_ip || "—"}
                           </td>
                           <td className="px-4 py-3 text-xs text-slate-200 whitespace-nowrap">
-                            {locationStr || "-"}
+                            {locationStr || "—"}
                             {geo.org && (
                               <div className="text-[11px] text-slate-500">
                                 {geo.org}
@@ -444,7 +500,7 @@ export default function CommandCenterPage() {
                             className="px-4 py-3 text-xs text-slate-400 max-w-xs truncate"
                             title={c.triggered_user_agent || ""}
                           >
-                            {c.triggered_user_agent || "-"}
+                            {c.triggered_user_agent || "—"}
                           </td>
                         </tr>
                       );

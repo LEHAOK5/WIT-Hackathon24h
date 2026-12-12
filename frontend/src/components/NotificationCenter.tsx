@@ -346,7 +346,7 @@ export function NotificationCenter() {
                                   : "bg-amber-500/20 text-amber-300"
                               }`}
                             >
-                              {item.severity}
+                              {isCritical ? "NGUY HIỂM" : "CẢNH BÁO"}
                             </span>
                             <span className="text-[11px] text-slate-500">
                               {formatRelativeTime(item.created_at)}

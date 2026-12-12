@@ -3,12 +3,12 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin", "vietnamese"] });
 
 export const metadata: Metadata = {
-  title: "WIT-Gate Portal | AI Defense Reverse Proxy & Active Honeypot",
+  title: "WIT-Gate | Cổng Bảo Vệ AI & Bẫy Mật Chủ Động",
   description:
-    "Enterprise LLM security gateway with 2-tier prompt injection detection, sticky-session honeypot deception, and dynamic canary forensics.",
+    "Hệ thống Reverse Proxy bảo vệ mô hình AI tương thích OpenAI SDK, phát hiện Prompt Injection 2 tầng và truy vết kẻ tấn công bằng Canary Token.",
 };
 
 export default function RootLayout({
