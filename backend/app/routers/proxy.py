@@ -8,12 +8,16 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from app.alerts import notify_attack_detected, notify_device_banned
+from app.config import get_settings
 from app.database import (
     ban_device_and_ip,
+    build_ban_device_key,
+    build_ban_ip_key,
     check_rate_limit,
+    get_redis_client,
     get_supabase_client,
     increment_attack_stage,
     is_device_blocked,
@@ -317,21 +321,141 @@ async def _stream_honeypot_sse(model: str, content: str):
 async def get_device_status(
     request: Request,
     x_device_id: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Quickly check whether the current browser device or network IP is banned."""
     client_ip = _extract_client_ip(request)
     user_agent = request.headers.get("user-agent", "unknown")
     resolved_dev = (x_device_id or "").strip() or f"ip-{client_ip}"
     banned = False
+    reason = ""
     try:
         banned = is_device_or_ip_banned(x_device_id, client_ip, user_agent)
+        if banned:
+            redis = get_redis_client()
+            clean_dev = (x_device_id or "").strip()
+            r_val = redis.get(build_ban_device_key(clean_dev)) if clean_dev else None
+            if not r_val and client_ip not in ("unknown", "127.0.0.1", "::1"):
+                r_val = redis.get(build_ban_ip_key(client_ip))
+            reason = str(r_val or "PHÁT HIỆN HÀNH VI TẤN CÔNG HỆ THỐNG")
     except Exception as exc:
         logger.warning("Device status Redis check failed: %s", exc)
     return {
         "banned": banned,
         "device_id": resolved_dev,
         "ip": client_ip,
+        "reason": reason,
     }
+
+
+@router.get("/sdk/guard.js")
+async def serve_guard_sdk(request: Request, key: str = "") -> Response:
+    """Serve the client-side full-page lockout guard script."""
+    settings = get_settings()
+    base_url = (settings.public_base_url or str(request.base_url)).rstrip("/")
+    safe_key = json.dumps(key.strip())
+    safe_base = json.dumps(base_url)
+
+    js_code = f"""(function () {{
+  var BASE_URL = {safe_base};
+  var API_KEY = {safe_key};
+  try {{
+    if (!API_KEY && document.currentScript && document.currentScript.src) {{
+      var u = new URL(document.currentScript.src);
+      API_KEY = u.searchParams.get("key") || "";
+    }}
+  }} catch (e) {{}}
+
+  function getOrCreateDeviceId() {{
+    var STORAGE_KEY = "witgate_device_id";
+    try {{
+      var existing = window.localStorage.getItem(STORAGE_KEY);
+      if (existing && existing.indexOf("wit-dev-") === 0) return existing;
+      var tz = (Intl && Intl.DateTimeFormat) ? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC") : "UTC";
+      var raw = [
+        navigator.userAgent || "",
+        (window.screen ? (window.screen.width + "x" + window.screen.height) : "0x0"),
+        tz,
+        navigator.language || "en"
+      ].join("|");
+      var hash = 2166136261;
+      for (var i = 0; i < raw.length; i++) {{
+        hash ^= raw.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }}
+      var hex = (hash >>> 0).toString(16);
+      while (hex.length < 8) hex = "0" + hex;
+      var rand = Math.random().toString(16).slice(2, 6);
+      var id = "wit-dev-" + hex + rand;
+      window.localStorage.setItem(STORAGE_KEY, id);
+      return id;
+    }} catch (e) {{
+      return "wit-dev-fallback";
+    }}
+  }}
+
+  function esc(s) {{
+    return String(s || "").replace(/[&<>"']/g, function (c) {{
+      return ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}})[c];
+    }});
+  }}
+
+  var deviceId = getOrCreateDeviceId();
+  window.WIT_GATE_DEVICE_ID = deviceId;
+
+  window.WITGateLockout = function (info) {{
+    info = info || {{}};
+    var ip = info.ip || "Đang xác định";
+    var dev = info.device_id || info.deviceId || deviceId;
+    var reason = info.reason || info.message || "Phát hiện hành vi tấn công hệ thống AI";
+    try {{
+      document.documentElement.style.overflow = "hidden";
+      document.documentElement.innerHTML =
+        '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+        '<title>403 - THIẾT BỊ BỊ KHÓA</title>' +
+        '<style>*{{box-sizing:border-box;margin:0;padding:0}}html,body{{width:100%;height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:linear-gradient(135deg,#991b1b,#dc2626,#7f1d1d);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;user-select:none}}.box{{max-width:560px;width:100%;background:rgba(0,0,0,.35);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);border-radius:24px;padding:36px 28px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)}}.badge{{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.35);font-size:12px;font-weight:700;letter-spacing:1px;margin-bottom:16px}}h1{{font-size:24px;line-height:1.3;font-weight:800;margin-bottom:10px}}p{{font-size:14px;opacity:.92;line-height:1.6;margin-bottom:20px}}.meta{{background:rgba(0,0,0,.3);border-radius:14px;padding:14px 16px;text-align:left;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.8}}.meta strong{{color:#fecaca}}</style></head>' +
+        '<body><div class="box">' +
+        '<div class="badge">HTTP 403 • DEVICE_BANNED</div>' +
+        '<h1>403 - THIẾT BỊ CỦA BẠN ĐÃ BỊ KHÓA TRUY CẬP</h1>' +
+        '<p>Hệ thống bảo vệ WIT-Gate đã phát hiện hành vi tấn công từ thiết bị này và vô hiệu hóa toàn bộ quyền truy cập trang web.</p>' +
+        '<div class="meta">' +
+        '<div><strong>Device ID:</strong> ' + esc(dev) + '</div>' +
+        '<div><strong>Địa chỉ IP:</strong> ' + esc(ip) + '</div>' +
+        '<div><strong>Lý do khóa:</strong> ' + esc(reason) + '</div>' +
+        '</div></div></body>';
+      window.addEventListener("keydown", function (ev) {{ ev.preventDefault(); ev.stopPropagation(); }}, true);
+      window.addEventListener("contextmenu", function (ev) {{ ev.preventDefault(); }}, true);
+    }} catch (e) {{}}
+  }};
+
+  try {{
+    var headers = {{ "X-Device-Id": deviceId }};
+    if (API_KEY) headers["Authorization"] = "Bearer " + API_KEY;
+    fetch(BASE_URL + "/v1/device-status", {{
+      method: "GET",
+      headers: headers,
+      cache: "no-store"
+    }})
+      .then(function (res) {{ return res.ok ? res.json() : null; }})
+      .then(function (data) {{
+        if (data && data.banned === true) {{
+          window.WITGateLockout(data);
+        }}
+      }})
+      .catch(function () {{}});
+  }} catch (e) {{}}
+}})();"""
+
+    return Response(
+        content=js_code,
+        media_type="application/javascript; charset=utf-8",
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "*",
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+    )
 
 
 @router.post("/v1/chat/completions")

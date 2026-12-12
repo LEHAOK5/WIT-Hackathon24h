@@ -536,6 +536,42 @@ export default function ProjectsPage() {
                 );
               })}
             </div>
+
+            {/* Full-Website Lockout Guard Script */}
+            <div className="rounded-2xl bg-[#FFF5F5] border border-[#FF5A5F]/25 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#B91C1C]">
+                  <Shield className="h-3.5 w-3.5 text-[#FF5A5F]" />
+                  Mã Khóa Toàn Trang Web (guard.js)
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      `<script src="${API_BASE_URL}/sdk/guard.js?key=${activeApiKey}"></script>`,
+                      "guard-snippet"
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FF5A5F] hover:bg-[#e5494e] text-white text-[11px] font-semibold transition shrink-0"
+                >
+                  {copiedId === "guard-snippet" ? (
+                    <>
+                      <Check className="h-3 w-3" /> Đã chép
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" /> Sao chép
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-[#6B6B85]">
+                Dán vào thẻ <code className="font-mono text-[#B91C1C]">&lt;head&gt;</code> của website để tự động khóa toàn trang khi thiết bị bị ban (cung cấp <code className="font-mono">window.WIT_GATE_DEVICE_ID</code> &amp; <code className="font-mono">window.WITGateLockout()</code>).
+              </p>
+              <div className="bg-white border border-[#FF5A5F]/20 rounded-xl px-3 py-2 font-mono text-[11px] text-[#1A1A2E] overflow-x-auto whitespace-nowrap">
+                {`<script src="${API_BASE_URL}/sdk/guard.js?key=${activeApiKey}"></script>`}
+              </div>
+            </div>
           </div>
         </div>
       </div>
