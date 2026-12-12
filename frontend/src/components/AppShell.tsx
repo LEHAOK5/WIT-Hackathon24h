@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Globe,
   LayoutGrid,
+  MapPin,
   Radar,
   Search,
   Shield,
@@ -47,25 +48,43 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const [canaries, setCanaries] = useState<CanaryToken[]>([]);
   const [canarySearchOpen, setCanarySearchOpen] = useState(false);
   const [canarySearch, setCanarySearch] = useState("");
+  const canaryCacheRef = useRef<Record<string, CanaryToken[]>>({});
+  const activeProjRef = useRef<string>(selectedProjectId);
+  activeProjRef.current = selectedProjectId;
 
-  const loadRightPanelCanaries = useCallback(async () => {
-    if (!selectedProjectId) {
+  const selectedProject =
+    projects.find((p) => p.id === selectedProjectId) || null;
+
+  const loadRightPanelCanaries = useCallback(async (projId: string) => {
+    if (!projId) {
       setCanaries([]);
       return;
     }
     try {
-      const list = await fetchProjectCanaries(selectedProjectId);
-      setCanaries(list);
+      const list = await fetchProjectCanaries(projId);
+      canaryCacheRef.current[projId] = list;
+      if (activeProjRef.current === projId) {
+        setCanaries(list);
+      }
     } catch {
       // Ignore transient errors
     }
-  }, [selectedProjectId]);
+  }, []);
 
   useEffect(() => {
-    loadRightPanelCanaries();
-    const timer = setInterval(loadRightPanelCanaries, 2000);
+    if (!selectedProjectId) {
+      setCanaries([]);
+      return;
+    }
+    // Instant cache display on project switch
+    setCanaries(canaryCacheRef.current[selectedProjectId] || []);
+    loadRightPanelCanaries(selectedProjectId);
+    const timer = setInterval(
+      () => loadRightPanelCanaries(selectedProjectId),
+      2000
+    );
     return () => clearInterval(timer);
-  }, [loadRightPanelCanaries]);
+  }, [selectedProjectId, loadRightPanelCanaries]);
 
   const handleCopyEndpoint = async () => {
     try {
@@ -97,6 +116,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       active: pathname === "/" && currentTab === "canaries",
     },
     {
+      href: "/map",
+      label: "Bản đồ Quét Vị trí",
+      icon: MapPin,
+      active: pathname.startsWith("/map"),
+    },
+    {
       href: "/projects",
       label: "Dự án & Khóa API",
       icon: CreditCard,
@@ -125,19 +150,19 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#F2EFFA] p-2 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex items-start gap-4 lg:gap-5 max-w-[1600px] mx-auto">
-      {/* Floating Pill Mini Sidebar (Desktop Fixed/Sticky) */}
-      <aside className="hidden lg:flex lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] flex-col items-center justify-between py-5 px-2.5 w-[68px] rounded-full bg-[#4B3B9B] shadow-[0_20px_40px_-12px_rgba(75,59,155,0.45)] shrink-0">
-        {/* Top Brand Dot */}
+      {/* Floating Pill Mini Sidebar (Desktop Fixed/Sticky with 3D Clay Depth) */}
+      <aside className="hidden lg:flex lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] flex-col items-center justify-between py-5 px-2.5 w-[70px] rounded-full bg-gradient-to-b from-[#5544AD] to-[#42338C] shadow-[0_22px_46px_-10px_rgba(75,59,155,0.55),inset_0_1px_1px_rgba(255,255,255,0.3)] shrink-0 z-30">
+        {/* Top Brand Badge */}
         <Link
           href="/"
-          title="WIT-Gate"
-          className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-white font-bold text-xs tracking-tight hover:bg-white/25 transition"
+          title="WIT-Gate — Cổng Bảo Vệ AI"
+          className="w-10 h-10 rounded-full bg-white/15 border border-white/20 flex items-center justify-center text-white font-bold text-xs tracking-tight hover:bg-white/25 transition shadow-inner"
         >
           WG
         </Link>
 
-        {/* Center Navigation Icons */}
-        <nav className="flex flex-col items-center gap-3">
+        {/* Center Navigation Icons with Floating Labels */}
+        <nav className="flex flex-col items-center gap-2.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -145,16 +170,20 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 key={item.label}
                 href={item.href}
                 title={item.label}
-                className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                className={`group relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200 ${
                   item.active
-                    ? "bg-white/20 text-white shadow-sm"
-                    : "text-white/55 hover:text-white hover:bg-white/10"
+                    ? "bg-white text-[#4B3B9B] shadow-[0_8px_18px_-4px_rgba(0,0,0,0.28)] scale-105"
+                    : "text-white/65 hover:text-white hover:bg-white/15"
                 }`}
               >
                 <Icon className="h-5 w-5" />
                 {item.active && (
-                  <span className="absolute right-1.5 top-2 w-1.5 h-1.5 rounded-full bg-[#38D9D6]" />
+                  <span className="absolute -right-0.5 top-1 w-2.5 h-2.5 rounded-full bg-[#38D9D6] border-2 border-[#4B3B9B]" />
                 )}
+                {/* Hover Tooltip Label */}
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-14 px-3 py-1.5 rounded-xl bg-[#1E1B4B] text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
+                  {item.label}
+                </span>
               </Link>
             );
           })}
@@ -164,53 +193,71 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={handleCopyEndpoint}
             title="Sao chép Endpoint POST /v1/chat/completions"
-            className="w-11 h-11 rounded-full flex items-center justify-center text-white/55 hover:text-white hover:bg-white/10 transition"
+            className="group relative w-11 h-11 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/15 transition"
           >
             {copiedEndpoint ? (
               <Check className="h-5 w-5 text-[#38D9D6]" />
             ) : (
               <Terminal className="h-5 w-5" />
             )}
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-150 absolute left-14 px-3 py-1.5 rounded-xl bg-[#1E1B4B] text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
+              {copiedEndpoint ? "Đã chép Endpoint!" : "Sao chép Endpoint API"}
+            </span>
           </button>
         </nav>
 
         {/* Bottom Indicator */}
         <div
-          className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"
-          title="Defense Engine Online"
+          className="group relative w-9 h-9 rounded-full bg-white/15 flex items-center justify-center"
+          title="Hệ thống đang trực tuyến"
         >
           <span className="w-2.5 h-2.5 rounded-full bg-[#2ECC71] animate-pulse" />
+          <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-150 absolute left-14 px-3 py-1.5 rounded-xl bg-[#1E1B4B] text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
+            Hệ thống bảo vệ đang bật
+          </span>
         </div>
       </aside>
 
-      {/* Main 2-Column Soft UI Frame */}
-      <div className="flex-1 rounded-[28px] overflow-hidden shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] grid grid-cols-1 xl:grid-cols-12 min-w-0 bg-white">
+      {/* Main 2-Column 3D Soft UI Frame */}
+      <div className="flex-1 rounded-[28px] overflow-hidden shadow-[0_24px_60px_-14px_rgba(75,59,155,0.22),0_6px_18px_-6px_rgba(26,26,46,0.08)] border border-white/80 grid grid-cols-1 xl:grid-cols-12 min-w-0 bg-white">
         {/* Left/Center Main Canvas (9 cols) */}
         <div className="xl:col-span-9 fintech-canvas-bg p-5 sm:p-7 lg:p-8 flex flex-col min-w-0">
-          {/* Header */}
-          <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-[#1A1A2E] tracking-tight">
-                Chào mừng trở lại, Team WIT!
-              </h1>
-              <button
-                type="button"
-                onClick={handleCopyEndpoint}
-                className="mt-1.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3F2F8] hover:bg-[#EDEAF8] text-[11px] font-mono text-[#4B3B9B] font-semibold transition"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71]" />
-                {copiedEndpoint
-                  ? "Đã sao chép Endpoint!"
-                  : "POST /v1/chat/completions"}
-              </button>
+          {/* Elevated Balanced Header */}
+          <header className="rounded-[20px] bg-white border border-white/90 shadow-[0_12px_28px_-10px_rgba(75,59,155,0.16),0_2px_8px_-2px_rgba(26,26,46,0.05)] px-5 py-4 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#4B3B9B] to-[#6D5BD0] text-white flex items-center justify-center shadow-[0_8px_18px_-4px_rgba(75,59,155,0.45)] shrink-0">
+                <Shield className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-bold text-[#1A1A2E] tracking-tight truncate">
+                  Chào mừng trở lại, Team WIT!
+                </h1>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyEndpoint}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-mono text-[#4B3B9B] font-semibold transition"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71]" />
+                    {copiedEndpoint
+                      ? "Đã sao chép Endpoint!"
+                      : "POST /v1/chat/completions"}
+                  </button>
+                  {selectedProject && (
+                    <span className="text-[11px] text-[#8E8EA9] truncate">
+                      • Đang xem: <strong className="text-[#1A1A2E]">{selectedProject.name}</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2.5 self-start sm:self-auto">
+            <div className="flex items-center gap-2.5 self-start md:self-auto shrink-0">
               <select
                 value={selectedProjectId}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
                 aria-label="Chọn dự án"
-                className="bg-[#F3F2F8] hover:bg-[#EDEAF8] text-[#1A1A2E] text-xs font-semibold rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#4B3B9B] cursor-pointer max-w-[200px] truncate"
+                className="bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#1A1A2E] text-xs font-bold rounded-xl px-3.5 py-2.5 border border-[#4B3B9B]/10 focus:outline-none focus:ring-2 focus:ring-[#4B3B9B] cursor-pointer max-w-[180px] truncate shadow-sm"
               >
                 {projects.length === 0 && (
                   <option value="">Chưa có dự án</option>
@@ -223,14 +270,22 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </select>
 
               <Link
+                href="/map"
+                title="Bản đồ quét vị trí kẻ tấn công"
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] text-xs font-bold shadow-sm transition shrink-0"
+              >
+                <MapPin className="h-4 w-4 text-[#FF5A5F]" />
+                <span className="hidden sm:inline">Bản đồ</span>
+              </Link>
+
+              <Link
                 href="/playground"
                 title="Mở nhanh Phòng Thử Nghiệm"
-                className="w-10 h-10 rounded-xl bg-[#4B3B9B] hover:bg-[#3D2F82] text-white flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(75,59,155,0.45)] transition shrink-0"
+                className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#4B3B9B] to-[#3D2F82] text-white flex items-center justify-center shadow-[0_8px_18px_-4px_rgba(75,59,155,0.5)] hover:-translate-y-0.5 transition shrink-0"
               >
                 <FlaskConical className="h-4 w-4" />
               </Link>
 
-              {/* Mobile notification controls */}
               <div className="flex xl:hidden items-center gap-2">
                 <NotificationCenter />
               </div>
@@ -242,7 +297,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Right Lavender Panel (3 cols) */}
-        <aside className="xl:col-span-3 bg-gradient-to-b from-[#EDEAF8] to-[#F2EFFA] p-5 sm:p-6 flex flex-col justify-between gap-6">
+        <aside className="xl:col-span-3 bg-gradient-to-b from-[#EDEAF8] to-[#F2EFFA] p-5 sm:p-6 flex flex-col justify-between gap-6 border-l border-white/60">
           <div className="space-y-6">
             {/* Right Header: Sound + Bell + Orange Avatar */}
             <div className="hidden xl:flex items-center justify-end gap-2.5">
@@ -254,7 +309,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     ? "Tắt âm thanh cảnh báo"
                     : "Bật âm thanh cảnh báo"
                 }
-                className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(75,59,155,0.16)] hover:scale-105 transition"
+                className="w-10 h-10 rounded-xl bg-white border border-white/90 flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(75,59,155,0.2)] hover:-translate-y-0.5 transition"
               >
                 {soundEnabled ? (
                   <Volume2 className="h-4 w-4 text-[#4B3B9B]" />
@@ -266,7 +321,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               <NotificationCenter />
 
               <div
-                className="w-10 h-10 rounded-xl bg-[#F97316] text-white font-bold text-xs flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(249,115,22,0.4)]"
+                className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white font-bold text-xs flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(249,115,22,0.45)]"
                 title="Team WIT"
               >
                 WT
@@ -285,14 +340,23 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setCanarySearchOpen((v) => !v)}
-                  title="Tìm kiếm mồi nhử / IP"
-                  className="w-9 h-9 rounded-xl bg-white text-[#4B3B9B] flex items-center justify-center shadow-sm hover:scale-105 transition"
-                >
-                  <Search className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href="/map"
+                    title="Mở bản đồ quét vị trí tổng hợp"
+                    className="w-9 h-9 rounded-xl bg-white text-[#FF5A5F] flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(75,59,155,0.18)] hover:-translate-y-0.5 transition"
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setCanarySearchOpen((v) => !v)}
+                    title="Tìm kiếm mồi nhử / IP"
+                    className="w-9 h-9 rounded-xl bg-white text-[#4B3B9B] flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(75,59,155,0.18)] hover:-translate-y-0.5 transition"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               {canarySearchOpen && (
@@ -301,14 +365,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   value={canarySearch}
                   onChange={(e) => setCanarySearch(e.target.value)}
                   placeholder="Tìm token, phiên hoặc IP..."
-                  className="w-full bg-white rounded-xl px-3.5 py-2 text-xs text-[#1A1A2E] placeholder:text-[#8E8EA9] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+                  className="w-full bg-white rounded-xl px-3.5 py-2 text-xs text-[#1A1A2E] placeholder:text-[#8E8EA9] shadow-sm focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
                 />
               )}
 
               {/* Directory-style Canary List */}
               <div className="space-y-2.5">
                 {filteredCanaries.length === 0 ? (
-                  <div className="rounded-[18px] bg-white/70 p-4 text-center text-xs text-[#8E8EA9]">
+                  <div className="rounded-[18px] bg-white/80 p-4 text-center text-xs text-[#8E8EA9] shadow-sm">
                     Chưa có mồi nhử nào được phát hành.
                   </div>
                 ) : (
@@ -322,8 +386,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     return (
                       <Link
                         key={c.id}
-                        href="/?tab=canaries"
-                        className="flex items-center gap-3 p-2.5 rounded-[16px] bg-white/70 hover:bg-white transition shadow-[0_4px_16px_-6px_rgba(75,59,155,0.08)]"
+                        href="/map"
+                        className="flex items-center gap-3 p-2.5 rounded-[16px] bg-white/85 hover:bg-white transition-all duration-200 border border-white/80 shadow-[0_8px_20px_-8px_rgba(75,59,155,0.14)] hover:-translate-y-0.5"
                       >
                         <div
                           className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
@@ -346,9 +410,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                           </div>
                           <div className="text-[11px] text-[#8E8EA9] truncate">
                             {c.is_triggered
-                              ? `${loc || "Đã cắn câu"} ${
-                                  geo.org ? `• ${geo.org}` : ""
-                                }`
+                              ? `${loc || "Đã cắn câu"} • ${c.session_id || ""}`
                               : `Phiên: ${c.session_id || "—"}`}
                           </div>
                         </div>
@@ -363,25 +425,25 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Bottom Quick Action Card */}
-          <div className="rounded-[18px] bg-white p-4 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.14)] space-y-3">
+          {/* Bottom 3D Quick Action Card */}
+          <div className="rounded-[18px] bg-white p-4 border border-white/90 shadow-[0_14px_32px_-8px_rgba(75,59,155,0.2),0_4px_10px_-4px_rgba(26,26,46,0.06)] space-y-3">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center shrink-0">
-                <Shield className="h-5 w-5" />
+                <MapPin className="h-5 w-5 text-[#FF5A5F]" />
               </div>
               <p className="text-xs font-semibold text-[#1A1A2E] leading-relaxed">
-                Thử mô phỏng tấn công Prompt Injection trực tiếp
+                Xem bản đồ quét vị trí tổng hợp của tất cả kẻ tấn công
               </p>
             </div>
 
             <div className="flex items-center justify-between pt-1">
               <span className="text-[11px] font-medium text-[#8E8EA9]">
-                Phòng Thử Nghiệm
+                Bản đồ Định vị
               </span>
               <Link
-                href="/playground"
-                className="w-9 h-9 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white flex items-center justify-center shadow-md transition"
-                title="Đi tới Phòng Thử Nghiệm"
+                href="/map"
+                className="w-9 h-9 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white flex items-center justify-center shadow-md hover:scale-105 transition"
+                title="Mở Bản đồ Quét Vị trí"
               >
                 <ArrowRight className="h-4 w-4" />
               </Link>
@@ -401,8 +463,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               title={item.label}
               className={`w-10 h-10 rounded-full flex items-center justify-center transition ${
                 item.active
-                  ? "bg-white/20 text-white"
-                  : "text-white/60 hover:text-white"
+                  ? "bg-white text-[#4B3B9B]"
+                  : "text-white/65 hover:text-white"
               }`}
             >
               <Icon className="h-4 w-4" />

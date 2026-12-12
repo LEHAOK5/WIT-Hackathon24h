@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -206,6 +206,12 @@ function CommandCenterInner() {
   const [selectedSessionLog, setSelectedSessionLog] =
     useState<AttackLog | null>(null);
 
+  const telemetryCacheRef = useRef<
+    Record<string, { logs: AttackLog[]; canaries: CanaryToken[] }>
+  >({});
+  const activeProjRef = useRef<string>(selectedProjectId);
+  activeProjRef.current = selectedProjectId;
+
   const loadTelemetry = useCallback(async (projectId: string) => {
     if (!projectId) return;
     try {
@@ -213,18 +219,39 @@ function CommandCenterInner() {
         fetchProjectLogs(projectId),
         fetchProjectCanaries(projectId),
       ]);
-      setLogs(logsData);
-      setCanaries(canariesData);
-      setTelemetryError(null);
+      telemetryCacheRef.current[projectId] = {
+        logs: logsData,
+        canaries: canariesData,
+      };
+      if (activeProjRef.current === projectId) {
+        setLogs(logsData);
+        setCanaries(canariesData);
+        setTelemetryError(null);
+      }
     } catch (err) {
-      setTelemetryError(
-        err instanceof Error ? err.message : "Không thể tải dữ liệu giám sát"
-      );
+      if (activeProjRef.current === projectId) {
+        setTelemetryError(
+          err instanceof Error ? err.message : "Không thể tải dữ liệu giám sát"
+        );
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!selectedProjectId) return;
+    if (!selectedProjectId) {
+      setLogs([]);
+      setCanaries([]);
+      return;
+    }
+    setPageIdx(0);
+    const cached = telemetryCacheRef.current[selectedProjectId];
+    if (cached) {
+      setLogs(cached.logs);
+      setCanaries(cached.canaries);
+    } else {
+      setLogs([]);
+      setCanaries([]);
+    }
     loadTelemetry(selectedProjectId);
     const interval = setInterval(() => {
       loadTelemetry(selectedProjectId);
@@ -387,7 +414,7 @@ function CommandCenterInner() {
                     <div
                       key={p.id}
                       onClick={() => setSelectedProjectId(p.id)}
-                      className={`relative overflow-hidden rounded-[18px] p-5 text-white cursor-pointer transition-all shadow-[0_12px_32px_-8px_rgba(30,27,75,0.35)] ${
+                      className={`relative overflow-hidden rounded-[18px] p-5 text-white cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-[0_18px_38px_-10px_rgba(30,27,75,0.45),0_6px_14px_-4px_rgba(30,27,75,0.2)] border border-white/15 ${
                         isSelected ? "ring-2 ring-[#38D9D6]" : "opacity-90 hover:opacity-100"
                       }`}
                       style={{
@@ -617,7 +644,7 @@ function CommandCenterInner() {
                       return (
                         <div
                           key={log.id}
-                          className="rounded-[16px] bg-white/80 hover:bg-white p-3.5 shadow-[0_6px_20px_-8px_rgba(75,59,155,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
+                          className="rounded-[16px] bg-white hover:bg-white p-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.14),0_2px_6px_-2px_rgba(26,26,46,0.05)] hover:-translate-y-0.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
@@ -708,7 +735,7 @@ function CommandCenterInner() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {/* KPI 1: Area Chart */}
-              <div className="rounded-[18px] bg-white p-5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] flex flex-col justify-between gap-3">
+              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="text-xs font-medium text-[#8E8EA9]">
@@ -726,7 +753,7 @@ function CommandCenterInner() {
               </div>
 
               {/* KPI 2: Cyan Line Chart */}
-              <div className="rounded-[18px] bg-white p-5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] flex flex-col justify-between gap-3">
+              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="text-xs font-medium text-[#8E8EA9]">
@@ -744,7 +771,7 @@ function CommandCenterInner() {
               </div>
 
               {/* KPI 3: Bar Chart */}
-              <div className="rounded-[18px] bg-white p-5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] flex flex-col justify-between gap-3">
+              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="text-xs font-medium text-[#8E8EA9]">
@@ -762,7 +789,7 @@ function CommandCenterInner() {
               </div>
 
               {/* KPI 4: Donut Chart */}
-              <div className="rounded-[18px] bg-white p-5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] flex flex-col justify-between gap-3">
+              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="text-xs font-medium text-[#8E8EA9]">
