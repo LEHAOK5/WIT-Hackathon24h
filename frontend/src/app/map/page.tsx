@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ChevronDown,
+  ChevronRight,
   Crosshair,
+  FolderKanban,
   Globe,
   MapPin,
   MessageSquareText,
@@ -84,16 +87,16 @@ const DANGER_META: Record<
 
 function projectLatLonToSvg(loc?: string): { x: number; y: number } {
   if (!loc || !loc.includes(",")) {
-    return { x: 475, y: 155 };
+    return { x: 360, y: 170 };
   }
   const [latStr, lonStr] = loc.split(",");
   const lat = parseFloat(latStr);
   const lon = parseFloat(lonStr);
   if (Number.isNaN(lat) || Number.isNaN(lon)) {
-    return { x: 475, y: 155 };
+    return { x: 360, y: 170 };
   }
-  const x = Math.max(40, Math.min(540, ((lon + 180) / 360) * 600));
-  const y = Math.max(30, Math.min(250, ((90 - lat) / 180) * 280));
+  const x = Math.max(80, Math.min(580, ((lon + 180) / 360) * 720));
+  const y = Math.max(40, Math.min(290, ((90 - lat) / 180) * 340));
   return { x, y };
 }
 
@@ -111,6 +114,9 @@ export default function AttackerMapPage() {
   const [conversationModalKey, setConversationModalKey] = useState<
     string | null
   >(null);
+  const [expandedProjects, setExpandedProjects] = useState<
+    Record<string, boolean>
+  >({});
   const [resettingSession, setResettingSession] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -291,23 +297,42 @@ export default function AttackerMapPage() {
       dangerFilter === "ALL" ? true : pt.dangerLevel === dangerFilter
     );
 
-    // Spread markers so sessions in the same city/IP appear in distinct spots
-    const coordCounts: Record<string, number> = {};
-    return filtered.map((pt) => {
+    // Spread markers with 2D collision-avoidance so NO two pills ever overlap
+    const placed: Array<{ x: number; y: number }> = [];
+    return filtered.map((pt, index) => {
       const base = projectLatLonToSvg(pt.geo.loc);
-      const bucket = `${Math.round(base.x / 10)}_${Math.round(base.y / 10)}`;
-      const idx = coordCounts[bucket] || 0;
-      coordCounts[bucket] = idx + 1;
-
       let x = base.x;
       let y = base.y;
-      if (idx > 0) {
-        const angle = idx * 2.39996;
-        const radius = 44 + Math.floor((idx - 1) / 3) * 30;
-        x = Math.max(48, Math.min(540, base.x + Math.cos(angle) * radius * 1.3));
-        y = Math.max(32, Math.min(248, base.y + Math.sin(angle) * radius * 0.85));
+
+      const collides = (cx: number, cy: number) =>
+        placed.some(
+          (p) => Math.abs(p.x - cx) < 150 && Math.abs(p.y - cy) < 38
+        );
+
+      if (collides(x, y)) {
+        let found = false;
+        for (let step = 1; step <= 40; step++) {
+          const angle = (step + index) * 2.39996;
+          const rx = 65 + step * 14;
+          const ry = 36 + step * 9;
+          const tx = Math.max(70, Math.min(560, base.x + Math.cos(angle) * rx));
+          const ty = Math.max(32, Math.min(308, base.y + Math.sin(angle) * ry));
+          if (!collides(tx, ty)) {
+            x = tx;
+            y = ty;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          const col = index % 4;
+          const row = Math.floor(index / 4);
+          x = 80 + col * 160;
+          y = 40 + (row % 7) * 44;
+        }
       }
 
+      placed.push({ x, y });
       return { ...pt, x, y };
     });
   }, [allLogs, allCanaries, filterProjectId, dangerFilter]);
@@ -490,37 +515,37 @@ export default function AttackerMapPage() {
         {/* SVG World Grid & Session Markers */}
         <div className="relative rounded-2xl bg-[#141236]/75 border border-white/10 overflow-hidden">
           <svg
-            viewBox="0 0 600 280"
-            className="w-full h-64 sm:h-72"
+            viewBox="0 0 720 340"
+            className="w-full h-72 sm:h-80"
             aria-label="Bản đồ quét phiên hội thoại"
           >
-            {[70, 140, 210].map((y) => (
+            {[85, 170, 255].map((y) => (
               <line
                 key={y}
                 x1="0"
                 y1={y}
-                x2="600"
+                x2="720"
                 y2={y}
                 stroke="rgba(255,255,255,0.06)"
                 strokeDasharray="4 4"
               />
             ))}
-            {[150, 300, 450].map((x) => (
+            {[180, 360, 540].map((x) => (
               <line
                 key={x}
                 x1={x}
                 y1="0"
                 x2={x}
-                y2="280"
+                y2="340"
                 stroke="rgba(255,255,255,0.06)"
                 strokeDasharray="4 4"
               />
             ))}
 
             {[
-              [110, 85], [130, 75], [150, 95], [125, 115], [160, 130], [175, 175], [190, 200], [180, 225],
-              [290, 68], [310, 62], [330, 74], [305, 92], [315, 135], [335, 160], [325, 195], [340, 215],
-              [380, 72], [415, 68], [450, 78], [485, 86], [435, 110], [465, 130], [475, 155], [495, 170], [510, 215], [530, 220],
+              [130, 100], [155, 90], [180, 115], [150, 140], [190, 160], [210, 210], [225, 245],
+              [345, 80], [370, 75], [395, 90], [365, 110], [375, 165], [400, 195], [390, 235],
+              [455, 85], [495, 80], [540, 95], [580, 105], [520, 135], [555, 160], [570, 190], [595, 210], [615, 260],
             ].map(([cx, cy], i) => (
               <circle
                 key={i}
@@ -528,17 +553,20 @@ export default function AttackerMapPage() {
                 cy={cy}
                 r="3.2"
                 fill="#38D9D6"
-                fillOpacity="0.22"
+                fillOpacity="0.2"
               />
             ))}
 
             {allSessionPoints.map((pt) => {
               const isSelected = selectedSession?.key === pt.key;
               const markerColor = DANGER_META[pt.dangerLevel].color;
-              const labelText = pt.sessionId;
-              const pillWidth = Math.max(88, labelText.length * 6.2 + 16);
+              const labelText =
+                pt.sessionId.length > 16
+                  ? `${pt.sessionId.slice(0, 15)}…`
+                  : pt.sessionId;
+              const pillWidth = Math.max(88, labelText.length * 6.4 + 16);
               const pillX =
-                pt.x + 12 + pillWidth > 592
+                pt.x + 12 + pillWidth > 710
                   ? pt.x - 12 - pillWidth
                   : pt.x + 12;
 
@@ -667,11 +695,11 @@ export default function AttackerMapPage() {
         )}
       </div>
 
-      {/* Full Session Directory Cards */}
+      {/* Compact Project-Grouped Accordion Session Directory */}
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-[#1A1A2E] flex items-center gap-2">
           <MapPin className="h-4 w-4 text-[#4B3B9B]" />
-          Danh sách Phiên Hội thoại Theo Mức độ Nguy hiểm
+          Danh sách Phiên Hội thoại Gom theo Dự án
         </h3>
 
         {loading ? (
@@ -689,101 +717,164 @@ export default function AttackerMapPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {allSessionPoints.map((pt) => {
-              const meta = DANGER_META[pt.dangerLevel];
-              const loc = [pt.geo.city, pt.geo.region, pt.geo.country]
-                .filter(Boolean)
-                .join(", ");
-              const isSelected = selectedSession?.key === pt.key;
+          <div className="space-y-3">
+            {Object.values(
+              allSessionPoints.reduce<
+                Record<
+                  string,
+                  {
+                    projectId: string;
+                    projectName: string;
+                    sessions: SessionMapPoint[];
+                  }
+                >
+              >((acc, pt) => {
+                if (!acc[pt.projectId]) {
+                  acc[pt.projectId] = {
+                    projectId: pt.projectId,
+                    projectName: pt.projectName,
+                    sessions: [],
+                  };
+                }
+                acc[pt.projectId].sessions.push(pt);
+                return acc;
+              }, {})
+            ).map((projGroup, groupIdx) => {
+              const isOpen =
+                expandedProjects[projGroup.projectId] ?? groupIdx === 0;
+              const critCount = projGroup.sessions.filter(
+                (s) => s.dangerLevel === "CRITICAL"
+              ).length;
+              const warnCount = projGroup.sessions.filter(
+                (s) => s.dangerLevel === "WARNING"
+              ).length;
+              const safeCount = projGroup.sessions.filter(
+                (s) => s.dangerLevel === "SAFE"
+              ).length;
 
               return (
                 <div
-                  key={pt.key}
-                  onClick={() => setSelectedSessionKey(pt.key)}
-                  className={`rounded-[18px] bg-white p-4 cursor-pointer transition-all duration-200 border border-white/80 shadow-[0_14px_30px_-10px_rgba(75,59,155,0.18),0_4px_10px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 ${
-                    isSelected ? "ring-2 ring-[#4B3B9B]" : ""
-                  }`}
+                  key={projGroup.projectId}
+                  className="rounded-[20px] bg-white border border-white/90 shadow-[0_14px_30px_-10px_rgba(75,59,155,0.16),0_4px_10px_-4px_rgba(26,26,46,0.05)] overflow-hidden"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  {/* Accordion Project Header */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedProjects((prev) => ({
+                        ...prev,
+                        [projGroup.projectId]: !isOpen,
+                      }))
+                    }
+                    className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#F8F7FC] hover:bg-[#F2EFFA] transition text-left"
+                  >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: `${meta.color}20`,
-                          color: meta.color,
-                        }}
-                      >
-                        {pt.dangerLevel === "CRITICAL" ? (
-                          <Siren className="h-5 w-5" />
-                        ) : pt.dangerLevel === "WARNING" ? (
-                          <ShieldAlert className="h-5 w-5" />
-                        ) : (
-                          <ShieldCheck className="h-5 w-5" />
-                        )}
+                      <div className="w-9 h-9 rounded-xl bg-[#4B3B9B] text-white flex items-center justify-center shrink-0">
+                        <FolderKanban className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-mono text-sm font-bold text-[#1A1A2E] truncate">
-                          {pt.sessionId}
+                        <div className="text-sm font-bold text-[#1A1A2E] truncate">
+                          {projGroup.projectName}
                         </div>
-                        <div className="text-xs text-[#8E8EA9] truncate">
-                          IP: {pt.ip} • {loc || "Nội bộ / Đang xác định"}
+                        <div className="text-[11px] text-[#8E8EA9] tabular-nums">
+                          {projGroup.sessions.length} phiên hội thoại
                         </div>
                       </div>
                     </div>
 
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${meta.badgeBg} ${meta.badgeText}`}
-                    >
-                      {meta.label}
-                    </span>
-                  </div>
-
-                  {/* 4 Forensics fields summary */}
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-[11px]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate">
-                        <span className="text-[#8E8EA9]">Dự án: </span>
-                        <span className="font-bold text-[#4B3B9B]">
-                          {pt.projectName}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {critCount > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#FF5A5F] text-white text-[10px] font-bold tabular-nums">
+                          {critCount} Cắn mồi
                         </span>
-                      </span>
-                      <span className="text-[#8E8EA9] font-mono shrink-0">
-                        {pt.logs.length} tin nhắn
-                      </span>
-                    </div>
-
-                    <div className="truncate text-[#8E8EA9]" title={pt.userAgent}>
-                      Thiết bị:{" "}
-                      <span className="font-mono text-[#1A1A2E]">
-                        {pt.userAgent}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="truncate font-mono text-[11px] text-[#8E8EA9]">
-                        Mồi nhử:{" "}
-                        <span className="text-[#1A1A2E]">
-                          {pt.canaryValues.length > 0
-                            ? pt.canaryValues.join(", ")
-                            : "Không"}
+                      )}
+                      {warnCount > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#B45309] text-[10px] font-bold tabular-nums">
+                          {warnCount} Sập bẫy
                         </span>
+                      )}
+                      {safeCount > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#2ECC71]/15 text-[#15803D] text-[10px] font-bold tabular-nums">
+                          {safeCount} Chính đáng
+                        </span>
+                      )}
+                      <span className="w-7 h-7 rounded-full bg-white text-[#4B3B9B] flex items-center justify-center shadow-sm">
+                        {isOpen ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
                       </span>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedSessionKey(pt.key);
-                          setConversationModalKey(pt.key);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition shrink-0"
-                      >
-                        <MessageSquareText className="h-3.5 w-3.5" />
-                        Xem hội thoại ({pt.logs.length})
-                      </button>
                     </div>
-                  </div>
+                  </button>
+
+                  {/* Compact Session Rows inside Project */}
+                  {isOpen && (
+                    <div className="divide-y divide-slate-100">
+                      {projGroup.sessions.map((pt) => {
+                        const meta = DANGER_META[pt.dangerLevel];
+                        const loc = [pt.geo.city, pt.geo.country]
+                          .filter(Boolean)
+                          .join(", ");
+                        const isSelected = selectedSession?.key === pt.key;
+                        return (
+                          <div
+                            key={pt.key}
+                            onClick={() => setSelectedSessionKey(pt.key)}
+                            className={`px-5 py-3 cursor-pointer transition flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                              isSelected
+                                ? "bg-[#EDEAF8]/70"
+                                : "hover:bg-[#F8F7FC]"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: meta.color }}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-xs font-bold text-[#1A1A2E]">
+                                    {pt.sessionId}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.badgeBg} ${meta.badgeText}`}
+                                  >
+                                    {meta.label}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-[#8E8EA9] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono">
+                                  <span>IP: {pt.ip}</span>
+                                  <span>Vị trí: {loc || "Nội bộ"}</span>
+                                  <span className="truncate max-w-[200px]" title={pt.userAgent}>
+                                    Thiết bị: {pt.userAgent}
+                                  </span>
+                                  {pt.canaryValues.length > 0 && (
+                                    <span className="text-[#FF5A5F] font-semibold truncate max-w-[200px]">
+                                      Mồi: {pt.canaryValues[0]}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSessionKey(pt.key);
+                                setConversationModalKey(pt.key);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition shrink-0 self-start md:self-auto"
+                            >
+                              <MessageSquareText className="h-3.5 w-3.5" />
+                              Xem hội thoại ({pt.logs.length})
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
