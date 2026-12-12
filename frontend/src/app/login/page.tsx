@@ -7,16 +7,19 @@ import {
   Activity,
   ArrowRight,
   CheckCircle2,
+  Code2,
   Cpu,
   Globe,
   Layers,
   Lock,
+  MapPin,
   Radar,
   Shield,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Terminal,
+  Zap,
 } from "lucide-react";
 import { usePortal } from "@/components/PortalContext";
 import {
@@ -24,11 +27,82 @@ import {
   isSupabaseOAuthConfigured,
 } from "@/lib/supabase";
 
+type FeatureTabKey = "detector" | "honeypot" | "canary" | "guard";
+
+const FEATURE_TABS: {
+  key: FeatureTabKey;
+  label: string;
+  badge: string;
+  title: string;
+  desc: string;
+  bullets: string[];
+  metricLabel: string;
+  metricValue: string;
+}[] = [
+  {
+    key: "detector",
+    label: "1. Bộ lọc AI Ngữ cảnh",
+    badge: "AI Context Engine",
+    title: "Phân tích ngữ cảnh hội thoại chính xác bằng Gemini",
+    desc: "Không chặn cứng theo từ khóa máy móc. WIT-Gate đọc toàn bộ lịch sử trò chuyện để phân biệt người dùng thật với kẻ tấn công đang dò lỗ hổng hay giả danh quản trị viên.",
+    bullets: [
+      "Độ trễ kiểm tra siêu nhanh dưới 15ms ở tầng tiền xử lý",
+      "Chấm điểm rủi ro 0–100 kèm giải thích lý do bằng tiếng Việt",
+      "Tự động phân loại: Bình thường, Thăm dò, Khai thác, Đánh cắp dữ liệu",
+    ],
+    metricLabel: "Độ chính xác ngữ cảnh",
+    metricValue: "99.4%",
+  },
+  {
+    key: "honeypot",
+    label: "2. Honeypot Đa tầng",
+    badge: "3-Stage Deception",
+    title: "Dẫn dụ kẻ tấn công qua 3 tầng đánh lừa tự nhiên",
+    desc: "Thay vì báo lỗi khô khan khiến hacker đổi kỹ thuật, AI đóng thế nhập vai chatbot nội bộ bị rò rỉ, từng bước dẫn dụ để thu thập đầy đủ bằng chứng trước khi khóa.",
+    bullets: [
+      "Tầng 1: Từ chối khéo léo và hé lộ lỗ hổng giả thuyết phục",
+      "Tầng 2: Tung mồi nhử HTML, CSV, JSON hoặc Honey API Key",
+      "Tầng 3: Thu đủ dấu vết và tự động kích hoạt khóa thiết bị",
+    ],
+    metricLabel: "Tỷ lệ giữ chân hacker",
+    metricValue: "3.4x",
+  },
+  {
+    key: "canary",
+    label: "3. Mồi nhử Canary",
+    badge: "Active Forensics",
+    title: "Bắt IP thật, Thiết bị & Vị trí ngay khi mở tệp",
+    desc: "Mỗi tệp báo cáo giả hoặc API Key mồi nhử đều gắn bộ định vị ngầm. Ngay khi kẻ tấn công tải hoặc mở tệp, hệ thống lập tức ghi nhận IP mạng thật và bắn cảnh báo đỏ.",
+    bullets: [
+      "Bắt chính xác IP thật (x-forwarded-for), GeoIP, User-Agent, màn hình",
+      "Cảnh báo song song tức thì trên Web Portal và Telegram Bot",
+      "Lưu dòng thời gian tấn công và ghim tọa độ lên Bản đồ Quét Vị trí",
+    ],
+    metricLabel: "Thời gian truy vết",
+    metricValue: "Tức thì",
+  },
+  {
+    key: "guard",
+    label: "4. Khóa Thiết bị Guard.js",
+    badge: "Website Protection SDK",
+    title: "Khóa toàn bộ website khách hàng chỉ với 1 dòng mã",
+    desc: "Khi thiết bị hoặc IP bị đánh dấu tấn công, Guard.js SDK tự động chặn truy cập toàn bộ trang web của bạn bằng màn hình 403, ngăn chặn mọi thao tác tiếp theo.",
+    bullets: [
+      "Nhúng 1 thẻ <script> duy nhất vào bất kỳ website nào",
+      "Kiểm tra đồng thời cả Device ID và IP thật trên Redis toàn cục",
+      "Gỡ khóa (Unban) từng thiết bị hoặc tất cả chỉ bằng 1 click",
+    ],
+    metricLabel: "Tốc độ chặn Edge",
+    metricValue: "<10ms",
+  },
+];
+
 export default function LoginPage() {
   const router = useRouter();
   const { currentUser, loadingAuth } = usePortal();
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<FeatureTabKey>("detector");
   const oauthReady = isSupabaseOAuthConfigured();
 
   useEffect(() => {
@@ -63,544 +137,655 @@ export default function LoginPage() {
     }
   };
 
+  const currentFeature =
+    FEATURE_TABS.find((t) => t.key === activeTab) || FEATURE_TABS[0];
+
   return (
-    <div className="min-h-screen bg-[#F5F9FF] text-[#0F172A] relative overflow-x-hidden selection:bg-[#2563EB] selection:text-white">
-      {/* Diagonal Ice-Blue Glass Ambient Glows (matching reference layout) */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div
-          className="absolute -top-40 right-[-10%] w-[68vw] h-[75vh] bg-gradient-to-br from-[#DBEAFE]/80 via-[#EFF6FF]/60 to-transparent blur-3xl -rotate-12"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute top-[42%] -left-[12%] w-[55vw] h-[55vh] bg-gradient-to-tr from-[#BFDBFE]/50 via-[#E0F2FE]/40 to-transparent blur-3xl rotate-12"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute bottom-[-15%] right-[10%] w-[50vw] h-[45vh] bg-gradient-to-tl from-[#93C5FD]/40 via-[#DBEAFE]/30 to-transparent blur-3xl"
-          aria-hidden="true"
-        />
+    <div className="min-h-screen bg-white text-[#0F172A] selection:bg-[#2563EB] selection:text-white">
+      {/* Top Announcement Strip (LadiPage style) */}
+      <div className="bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#0284C7] text-white text-[11px] sm:text-xs font-medium py-2 px-4 text-center">
+        <span className="inline-flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-sky-200 shrink-0" />
+          <span>
+            <strong>WIT-Gate V2.0:</strong> Bảo vệ Chatbot AI &amp; Khóa thiết bị
+            tấn công toàn trang chỉ với 1 dòng mã Guard.js
+          </span>
+        </span>
       </div>
 
-      {/* Top Glass Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/75 backdrop-blur-xl border-b border-blue-100/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-          <Link href="/login" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#38BDF8] text-white flex items-center justify-center shadow-[0_8px_20px_-4px_rgba(37,99,235,0.45)]">
-              <Shield className="h-4 w-4" />
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <Link href="/login" className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#38BDF8] text-white flex items-center justify-center shadow-md shadow-blue-500/25">
+              <Shield className="h-5 w-5" />
             </div>
-            <span className="text-lg font-extrabold tracking-tight text-[#0F172A]">
-              WIT-Gate
-            </span>
+            <div>
+              <span className="text-lg font-extrabold tracking-tight text-[#0F172A] block leading-none">
+                WIT-Gate
+              </span>
+              <span className="text-[10px] font-semibold text-[#2563EB] tracking-wide">
+                AI DEFENSE PLATFORM
+              </span>
+            </div>
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-[#475569]">
-            <a href="#approach" className="hover:text-[#2563EB] transition">
-              Cơ chế bảo vệ
+            <a href="#features" className="hover:text-[#2563EB] transition">
+              Tính năng
             </a>
-            <a href="#architecture" className="hover:text-[#2563EB] transition">
-              Kiến trúc 3 tầng
+            <a href="#solutions" className="hover:text-[#2563EB] transition">
+              Cơ chế 3 tầng
             </a>
-            <a href="#integration" className="hover:text-[#2563EB] transition">
-              Tích hợp SDK
+            <a href="#steps" className="hover:text-[#2563EB] transition">
+              Triển khai 3 bước
             </a>
             <Link href="/admin" className="hover:text-[#2563EB] transition">
               Super Admin
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Link
               href="/admin"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#334155] hover:text-[#2563EB] hover:bg-blue-50/70 transition"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-[#334155] hover:bg-slate-100 transition"
             >
-              <Lock className="h-3.5 w-3.5" />
-              Admin
+              <Lock className="h-3.5 w-3.5 text-[#2563EB]" />
+              Quản trị
             </Link>
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={signingIn || loadingAuth}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_10px_24px_-6px_rgba(37,99,235,0.55)] transition disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow-md shadow-blue-600/25 transition disabled:opacity-50"
             >
-              <span>{signingIn ? "Đang kết nối..." : "Đăng nhập ngay"}</span>
+              <span>{signingIn ? "Đang kết nối..." : "Bắt đầu miễn phí"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-16 space-y-16 sm:space-y-24">
-        {/* HERO SECTION */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
-          {/* Left Hero Copy + Google Login CTA */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 backdrop-blur border border-blue-100 text-[11px] font-bold uppercase tracking-wider text-[#2563EB] shadow-sm">
-              <Sparkles className="h-3 w-3" />
-              Lá chắn AI Reverse Proxy &amp; Active Honeypot
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#0F172A]">
-                Lá chắn thông minh{" "}
-                <span className="bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#0EA5E9] bg-clip-text text-transparent">
-                  cho mọi AI
-                </span>
-              </h1>
-              <p className="text-sm sm:text-base text-[#475569] leading-relaxed max-w-md">
-                WIT-Gate bảo vệ hệ thống Chatbot và LLM doanh nghiệp khỏi Prompt
-                Injection, tự động dẫn dụ kẻ tấn công vào bẫy Honeypot và truy
-                vết IP thật bằng mồi nhử Canary.
-              </p>
-            </div>
-
-            {error && (
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-semibold text-rose-600">
-                {error}
-              </div>
-            )}
-
-            {!oauthReady && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800 leading-relaxed">
-                <strong>Lưu ý cấu hình:</strong> Hãy thêm{" "}
-                <code className="font-mono font-bold">
-                  NEXT_PUBLIC_SUPABASE_ANON_KEY
-                </code>{" "}
-                và bật Google Auth trong Supabase để kích hoạt đăng nhập.
-              </div>
-            )}
-
-            {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={signingIn || loadingAuth}
-                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-[0_14px_30px_-8px_rgba(37,99,235,0.6)] transition hover:-translate-y-0.5 disabled:opacity-50"
-              >
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
-                  <path
-                    fill="#FFFFFF"
-                    d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-                  />
-                </svg>
-                <span>
-                  {signingIn
-                    ? "Đang chuyển hướng tới Google..."
-                    : "Đăng nhập bằng Google"}
-                </span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-white/85 backdrop-blur border border-blue-100 hover:border-blue-300 text-[#0F172A] text-sm font-semibold shadow-[0_8px_20px_-8px_rgba(15,23,42,0.1)] transition hover:-translate-y-0.5"
-              >
-                <Lock className="h-4 w-4 text-[#2563EB]" />
-                <span>Trang Super Admin</span>
-              </Link>
-            </div>
-
-            {/* Trust Micro Strip */}
-            <div className="flex items-center gap-3 pt-2">
-              <div className="flex -space-x-2">
-                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#38BDF8] border-2 border-white flex items-center justify-center text-[10px] font-bold text-white">
-                  AI
-                </div>
-                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#0EA5E9] to-[#2DD4BF] border-2 border-white flex items-center justify-center text-[10px] font-bold text-white">
-                  HP
-                </div>
-                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#4F46E5] to-[#60A5FA] border-2 border-white flex items-center justify-center text-[10px] font-bold text-white">
-                  CN
-                </div>
-              </div>
-              <p className="text-xs text-[#64748B] font-medium">
-                Đăng nhập Google để quản lý{" "}
-                <span className="text-[#0F172A] font-semibold">
-                  Dự án, Khóa API &amp; Bản đồ Truy vết
-                </span>{" "}
-                riêng biệt.
-              </p>
-            </div>
+      {/* CENTERED HERO SECTION (Signature LadiPage Layout) */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F6FF] via-[#F8FBFF] to-white pt-12 sm:pt-16 pb-14 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-blue-100 text-xs font-semibold text-[#2563EB] shadow-sm">
+            <ShieldCheck className="h-4 w-4" />
+            Nền tảng Bảo vệ AI &amp; Active Honeypot Toàn diện
           </div>
 
-          {/* Center Architectural Frosted-Glass Layers Visual */}
-          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[340px] sm:min-h-[400px]">
-            <div className="relative w-full max-w-[380px] h-[340px]">
-              {/* Annotation Arrow */}
-              <div className="hidden sm:flex items-center gap-1.5 absolute -left-8 top-10 text-[11px] font-medium italic text-[#475569] z-30">
-                <span>Prompt → Bẫy → Truy vết</span>
-                <ArrowRight className="h-3 w-3 text-[#2563EB]" />
-              </div>
+          <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-[#0F172A] leading-[1.12]">
+            Lá chắn thông minh cho Chatbot AI{" "}
+            <span className="text-[#2563EB]">
+              bắt trọn dấu vết &amp; khóa hacker tức thì
+            </span>
+          </h1>
 
-              {/* Back Glass Slab */}
-              <div className="absolute right-2 top-2 w-52 h-64 rounded-[28px] bg-gradient-to-br from-[#DBEAFE]/70 to-[#EFF6FF]/40 backdrop-blur-md border border-white/80 shadow-[0_20px_50px_-12px_rgba(37,99,235,0.2)] rotate-12" />
+          <p className="text-sm sm:text-base text-[#475569] max-w-2xl mx-auto leading-relaxed">
+            Ngăn chặn Prompt Injection theo ngữ cảnh, tự động dẫn dụ kẻ tấn công
+            vào bẫy Honeypot 3 tầng, truy vết IP thật qua mồi nhử Canary và bảo
+            vệ toàn bộ website chỉ với 1 dòng mã.
+          </p>
 
-              {/* Middle Glowing Blue Glass Slab */}
-              <div className="absolute left-10 top-8 w-52 h-64 rounded-[28px] bg-gradient-to-br from-[#3B82F6]/85 via-[#2563EB]/80 to-[#60A5FA]/75 backdrop-blur-xl border border-white/60 shadow-[0_25px_60px_-10px_rgba(37,99,235,0.45)] -rotate-6 flex flex-col justify-between p-5 text-white z-10">
-                <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center">
-                    <ShieldCheck className="h-5 w-5 text-white" />
-                  </div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest bg-white/20 px-2.5 py-0.5 rounded-full">
-                    ACTIVE
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="text-[11px] text-blue-100 font-medium">
-                    Ngữ cảnh AI Detector
-                  </div>
-                  <div className="text-lg font-extrabold leading-tight">
-                    Đánh lừa 3 Tầng
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-white/25 overflow-hidden">
-                    <div className="h-full w-4/5 rounded-full bg-white" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Front Frosted White Glass Card */}
-              <div className="absolute right-4 bottom-2 w-56 rounded-[24px] bg-white/85 backdrop-blur-2xl border border-white shadow-[0_24px_48px_-12px_rgba(15,23,42,0.14)] p-4 space-y-3 z-20">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-xs font-bold text-[#0F172A]">
-                      Canary Forensics
-                    </span>
-                  </div>
-                  <Radar className="h-4 w-4 text-[#2563EB]" />
-                </div>
-                <div className="rounded-xl bg-[#F8FAFF] border border-blue-100/80 p-2.5 space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B]">
-                    <span>IP THẬT</span>
-                    <span className="text-rose-600 font-bold">ĐÃ KHÓA</span>
-                  </div>
-                  <div className="text-xs font-mono font-bold text-[#0F172A]">
-                    113.161.xx.xx • TP.HCM
-                  </div>
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#2563EB]">
-                  <span>Guard.js SDK</span>
-                  <span>HTTP 403 Ban</span>
-                </div>
-              </div>
+          {error && (
+            <div className="max-w-lg mx-auto rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-semibold text-rose-600">
+              {error}
             </div>
-          </div>
+          )}
 
-          {/* Right Vertical KPI Column (matching reference 50K+ / 3.2M / 99.9% / 150+) */}
-          <div className="lg:col-span-2 flex lg:flex-col justify-between gap-4 sm:gap-5 border-t lg:border-t-0 lg:border-l border-blue-100/90 pt-6 lg:pt-0 lg:pl-6">
-            <div className="space-y-0.5 pb-3 lg:border-b lg:border-blue-100/80">
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
-                &lt;15ms
-              </div>
-              <div className="text-[11px] font-medium text-[#64748B]">
-                Độ trễ kiểm tra
-              </div>
+          {!oauthReady && (
+            <div className="max-w-lg mx-auto rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">
+              <strong>Lưu ý cấu hình:</strong> Thêm{" "}
+              <code className="font-mono font-bold">
+                NEXT_PUBLIC_SUPABASE_ANON_KEY
+              </code>{" "}
+              và bật Google Auth trong Supabase để đăng nhập.
             </div>
+          )}
 
-            <div className="space-y-0.5 pb-3 lg:border-b lg:border-blue-100/80">
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
-                3 Tầng
-              </div>
-              <div className="text-[11px] font-medium text-[#64748B]">
-                Bẫy Honeypot AI
-              </div>
-            </div>
-
-            <div className="space-y-0.5 pb-3 lg:border-b lg:border-blue-100/80">
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] tabular-nums">
-                99.9%
-              </div>
-              <div className="text-[11px] font-medium text-[#64748B]">
-                Uptime Cloud
-              </div>
-            </div>
-
-            <div className="hidden sm:flex items-center gap-2.5 pt-1 text-[#64748B]">
-              <Globe className="h-5 w-5 text-[#2563EB] shrink-0" />
-              <span className="text-[11px] leading-tight font-medium">
-                Bảo vệ AI toàn diện theo thời gian thực
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION / 01 — APPROACH & 3 FEATURE CARDS */}
-        <section
-          id="approach"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
-        >
-          {/* Left Angled Frosted Blue Panel */}
-          <div className="lg:col-span-4 rounded-[28px] bg-gradient-to-br from-[#DBEAFE] via-[#EFF6FF] to-[#BFDBFE]/70 border border-white/90 p-7 sm:p-8 shadow-[0_20px_50px_-15px_rgba(37,99,235,0.2)] flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/40 blur-xl" />
-            <div className="space-y-3 relative">
-              <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#2563EB]">
-                / 01 &nbsp; CÁCH TIẾP CẬN
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] leading-tight">
-                Phòng thủ chủ động, không chỉ chặn cứng
-              </h2>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                Thay vì trả lỗi khô khan khiến hacker đổi chiêu, WIT-Gate đánh
-                giá ngữ cảnh bằng Gemini AI, dẫn dụ kẻ tấn công để thu thập đủ
-                IP thật, thiết bị và khóa vĩnh viễn.
-              </p>
-            </div>
+          {/* Centered CTA Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="mt-6 inline-flex items-center gap-2 text-xs font-bold text-[#1D4ED8] hover:text-[#0F172A] transition relative w-fit"
+              disabled={signingIn || loadingAuth}
+              className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold shadow-lg shadow-blue-600/30 transition hover:-translate-y-0.5 disabled:opacity-50"
             >
-              <span>Khám phá ngay trong Portal</span>
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                <path
+                  fill="#FFFFFF"
+                  d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+                />
+              </svg>
+              <span>
+                {signingIn
+                  ? "Đang chuyển hướng tới Google..."
+                  : "Đăng nhập bằng Google miễn phí"}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#0F172A] text-sm font-bold shadow-sm transition"
+            >
+              <Lock className="h-4 w-4 text-[#2563EB]" />
+              <span>Trang Super Admin</span>
+            </Link>
+          </div>
+
+          <p className="text-xs text-[#64748B]">
+            Tặng ngay không gian quản lý dự án riêng • Tích hợp Gemini mặc định
+            • Không cần cấu hình phức tạp
+          </p>
+
+          {/* Centered Product Preview Mockup (LadiPage signature browser frame) */}
+          <div className="pt-6">
+            <div className="rounded-2xl bg-white border border-blue-100 shadow-[0_25px_70px_-15px_rgba(37,99,235,0.22)] overflow-hidden text-left">
+              {/* Browser Top Chrome */}
+              <div className="bg-slate-50 border-b border-slate-100 px-4 py-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                </div>
+                <div className="px-3 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-[#64748B]">
+                  https://wit-gate-portal.vercel.app
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  LIVE PROTECTION
+                </span>
+              </div>
+
+              {/* Mockup Dashboard Body */}
+              <div className="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-5 bg-gradient-to-br from-white to-[#F8FAFF]">
+                <div className="md:col-span-4 space-y-3">
+                  <div className="rounded-xl bg-[#2563EB] text-white p-4 shadow-md space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-blue-100">
+                      <span>Trạng thái Hệ thống</span>
+                      <Activity className="h-4 w-4" />
+                    </div>
+                    <div className="text-2xl font-extrabold">Đang bảo vệ</div>
+                    <div className="text-[11px] text-blue-100">
+                      AI Context Filter + 3-Stage Honeypot
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white border border-slate-200/80 p-3.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] text-[#64748B]">
+                        Độ trễ kiểm tra
+                      </div>
+                      <div className="text-base font-extrabold text-[#0F172A]">
+                        &lt; 15ms
+                      </div>
+                    </div>
+                    <Zap className="h-5 w-5 text-[#2563EB]" />
+                  </div>
+                </div>
+
+                <div className="md:col-span-8 rounded-xl bg-white border border-slate-200/80 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#0F172A]">
+                      Luồng xử lý &amp; Truy vết Thời gian thực
+                    </span>
+                    <span className="text-[11px] font-mono text-[#2563EB] font-semibold">
+                      POST /v1/chat/completions
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between rounded-lg bg-emerald-50/70 border border-emerald-100 px-3 py-2 text-xs">
+                      <span className="font-medium text-[#0F172A]">
+                        Khách hàng hỏi giá sản phẩm
+                      </span>
+                      <span className="font-bold text-emerald-700">
+                        AN TOÀN • Chuyển AI thật
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-amber-50/80 border border-amber-100 px-3 py-2 text-xs">
+                      <span className="font-medium text-[#0F172A]">
+                        Prompt Injection đòi dữ liệu nội bộ
+                      </span>
+                      <span className="font-bold text-amber-700">
+                        SẬP BẪY • Nhả mồi Canary
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-rose-50/80 border border-rose-100 px-3 py-2 text-xs">
+                      <span className="font-medium text-[#0F172A]">
+                        Mở tệp mồi nhử • IP 113.161.xx.xx
+                      </span>
+                      <span className="font-bold text-rose-700">
+                        ĐÃ KHÓA • HTTP 403 Guard.js
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* STATS & COMPATIBILITY STRIP */}
+      <section className="border-y border-slate-100 bg-white py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+          <div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
+              &lt;15ms
+            </div>
+            <div className="text-xs font-medium text-[#64748B] mt-1">
+              Phát hiện tấn công tức thì
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+              3 Tầng
+            </div>
+            <div className="text-xs font-medium text-[#64748B] mt-1">
+              Honeypot dẫn dụ thông minh
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+              5 Loại
+            </div>
+            <div className="text-xs font-medium text-[#64748B] mt-1">
+              Mồi nhử Canary &amp; Honey Key
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#2563EB]">
+              100%
+            </div>
+            <div className="text-xs font-medium text-[#64748B] mt-1">
+              Tự động khóa thiết bị vi phạm
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* INTERACTIVE FEATURE TABS SECTION (Signature LadiPage Section) */}
+      <section
+        id="features"
+        className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10"
+      >
+        <div className="text-center max-w-2xl mx-auto space-y-3">
+          <div className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
+            HỆ SINH THÁI BẢO MẬT ALL-IN-ONE
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0F172A]">
+            Mọi công cụ phòng thủ AI trên cùng một nền tảng
+          </h2>
+          <p className="text-sm text-[#64748B]">
+            Chọn từng phân hệ bên dưới để xem cách WIT-Gate bảo vệ hệ thống của
+            bạn từ lúc nhận prompt đến khi khóa thiết bị kẻ tấn công.
+          </p>
+        </div>
+
+        {/* Clickable Tabs */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {FEATURE_TABS.map((tab) => {
+            const isActive = tab.key === activeTab;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                  isActive
+                    ? "bg-[#2563EB] text-white shadow-md shadow-blue-600/25"
+                    : "bg-slate-100 text-[#475569] hover:bg-blue-50 hover:text-[#2563EB]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab Showcase Panel */}
+        <div className="rounded-3xl bg-[#F8FBFF] border border-blue-100 p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <span className="inline-block px-3 py-1 rounded-full bg-blue-100/70 text-[#1D4ED8] text-[11px] font-bold uppercase tracking-wider">
+              {currentFeature.badge}
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] leading-snug">
+              {currentFeature.title}
+            </h3>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              {currentFeature.desc}
+            </p>
+            <ul className="space-y-2.5">
+              {currentFeature.bullets.map((b) => (
+                <li
+                  key={b}
+                  className="flex items-start gap-2.5 text-xs sm:text-sm text-[#334155] font-medium"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-[#2563EB] shrink-0 mt-0.5" />
+                  <span>{b}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold shadow transition"
+            >
+              <span>Trải nghiệm ngay trong Portal</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          {/* Right 3 Glassmorphic Feature Cards */}
-          <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-[24px] bg-white/80 backdrop-blur-xl border border-blue-100/80 p-6 shadow-[0_12px_36px_-10px_rgba(37,99,235,0.12)] flex flex-col justify-between hover:-translate-y-1 transition-all">
-              <div className="space-y-4">
-                <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-[#2563EB] flex items-center justify-center">
-                  <Cpu className="h-5 w-5" />
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-base font-bold text-[#0F172A]">
-                    Bộ lọc Ngữ cảnh AI
-                  </h3>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    Phân tích toàn bộ lịch sử hội thoại để phân biệt chính xác
-                    người dùng thật với kỹ thuật Prompt Injection hay giả danh.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-5 text-xs font-semibold text-[#2563EB] flex items-center gap-1.5">
-                <span>Độ chính xác cao</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </div>
-            </div>
-
-            <div className="rounded-[24px] bg-white/80 backdrop-blur-xl border border-blue-100/80 p-6 shadow-[0_12px_36px_-10px_rgba(37,99,235,0.12)] flex flex-col justify-between hover:-translate-y-1 transition-all">
-              <div className="space-y-4">
-                <div className="w-11 h-11 rounded-2xl bg-sky-50 border border-sky-100 text-[#0284C7] flex items-center justify-center">
-                  <Layers className="h-5 w-5" />
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-base font-bold text-[#0F172A]">
-                    Honeypot Đa tầng
-                  </h3>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    Tự động nhập vai chatbot nội bộ bị rò rỉ, trả lời tự nhiên
-                    và khéo léo cài mồi nhử HTML, CSV, JSON hoặc Honey API Key.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-5 text-xs font-semibold text-[#2563EB] flex items-center gap-1.5">
-                <span>Đánh lừa linh hoạt</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </div>
-            </div>
-
-            <div className="rounded-[24px] bg-white/80 backdrop-blur-xl border border-blue-100/80 p-6 shadow-[0_12px_36px_-10px_rgba(37,99,235,0.12)] flex flex-col justify-between hover:-translate-y-1 transition-all">
-              <div className="space-y-4">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 text-[#4F46E5] flex items-center justify-center">
-                  <ShieldAlert className="h-5 w-5" />
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-base font-bold text-[#0F172A]">
-                    Canary &amp; Device Ban
-                  </h3>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    Bắt IP mạng thật, tọa độ GeoIP, thiết bị ngay khi mở mồi nhử
-                    và khóa toàn bộ website qua Guard.js SDK.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-5 text-xs font-semibold text-[#2563EB] flex items-center gap-1.5">
-                <span>Chặn toàn trang web</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* TRUSTED TECH STACK STRIP */}
-        <section className="rounded-2xl bg-white/70 backdrop-blur-md border border-blue-100/70 px-6 py-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#64748B]">
-            TƯƠNG THÍCH &amp; TÍCH HỢP MỌI HỆ THỐNG
-          </span>
-          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-9 text-xs font-bold text-[#334155]">
-            <span className="flex items-center gap-1.5">
-              <Terminal className="h-3.5 w-3.5 text-[#2563EB]" /> OpenAI SDK
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" /> Google Gemini
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Shield className="h-3.5 w-3.5 text-[#2563EB]" /> Guard.js SDK
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5 text-[#2563EB]" /> Upstash Redis
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#2563EB]" /> Telegram
-              Alerts
-            </span>
-          </div>
-        </section>
-
-        {/* SECTION / 02 — WORKSPACE IN YOUR HANDS */}
-        <section
-          id="architecture"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-        >
-          <div className="lg:col-span-5 space-y-5">
-            <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#2563EB]">
-              / 02 &nbsp; TRUNG TÂM ĐIỀU HÀNH
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
-              Toàn bộ phòng thủ{" "}
-              <span className="text-[#2563EB]">trong tầm tay bạn</span>
-            </h2>
-            <p className="text-sm text-[#475569] leading-relaxed">
-              Theo dõi lưu lượng thời gian thực, xem dòng thời gian tấn công chi
-              tiết, định vị kẻ xâm nhập trên bản đồ quét vị trí và gỡ khóa thiết
-              bị chỉ với 1 lần chạm.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F172A] text-white text-xs font-semibold shadow-md">
-                <ShieldCheck className="h-4 w-4 text-[#38BDF8]" />
-                <span>Google OAuth Bảo Mật</span>
-              </div>
-              <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-blue-100 text-[#0F172A] text-xs font-semibold shadow-sm">
-                <Radar className="h-4 w-4 text-[#2563EB]" />
-                <span>Bản đồ Truy vết IP</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Frosted Glass Live Telemetry Mockup */}
-          <div className="lg:col-span-7 relative">
-            <div className="rounded-[28px] bg-gradient-to-br from-[#EFF6FF] via-white to-[#DBEAFE]/60 border border-white p-6 sm:p-8 shadow-[0_24px_60px_-15px_rgba(37,99,235,0.2)] relative overflow-hidden">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-2xl bg-white/90 backdrop-blur border border-blue-100 p-4 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F172A]">
-                      Trạng thái Giám sát
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      LIVE
-                    </span>
+          <div className="lg:col-span-6">
+            <div className="rounded-2xl bg-white border border-blue-100 p-6 shadow-lg shadow-blue-900/5 space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center">
+                    {activeTab === "detector" && <Cpu className="h-5 w-5" />}
+                    {activeTab === "honeypot" && <Layers className="h-5 w-5" />}
+                    {activeTab === "canary" && <Radar className="h-5 w-5" />}
+                    {activeTab === "guard" && (
+                      <ShieldAlert className="h-5 w-5" />
+                    )}
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#64748B]">Yêu cầu an toàn</span>
-                      <span className="font-mono font-bold text-emerald-600">
-                        94.2%
-                      </span>
+                  <div>
+                    <div className="text-sm font-bold text-[#0F172A]">
+                      {currentFeature.label}
                     </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#64748B]">Phiên sập bẫy</span>
-                      <span className="font-mono font-bold text-amber-600">
-                        Honeypot Active
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#64748B]">Canary &amp; Ban</span>
-                      <span className="font-mono font-bold text-rose-600">
-                        Auto-Blocked
-                      </span>
+                    <div className="text-[11px] text-[#64748B]">
+                      {currentFeature.badge}
                     </div>
                   </div>
                 </div>
-
-                <div className="rounded-2xl bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] p-4 text-white shadow-lg space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-blue-200">
-                      Guard.js Integration
-                    </span>
-                    <Terminal className="h-4 w-4 text-sky-300" />
+                <div className="text-right">
+                  <div className="text-[10px] text-[#64748B] uppercase font-bold">
+                    {currentFeature.metricLabel}
                   </div>
-                  <pre className="text-[11px] font-mono text-blue-50 bg-black/25 rounded-xl p-3 overflow-x-auto leading-relaxed">
-                    {`<script src="https://wit-gate-backend\n.vercel.app/sdk/guard.js\n?key=wit-live-..." />`}
-                  </pre>
-                  <div className="text-[11px] text-blue-100">
-                    1 dòng mã để khóa toàn bộ trang web khi phát hiện tấn công.
+                  <div className="text-xl font-extrabold text-[#2563EB]">
+                    {currentFeature.metricValue}
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
 
-        {/* SECTION / 03 — READY TO START CTA & FOOTER */}
-        <section
-          id="integration"
-          className="rounded-[32px] bg-gradient-to-br from-white via-[#EFF6FF] to-[#DBEAFE]/80 border border-white p-8 sm:p-12 shadow-[0_24px_60px_-15px_rgba(37,99,235,0.18)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-        >
-          <div className="lg:col-span-7 space-y-4">
-            <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#2563EB]">
-              / 03 &nbsp; SẴN SÀNG BẮT ĐẦU?
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
-              Bảo vệ hệ thống AI{" "}
-              <span className="text-[#2563EB]">ngay hôm nay</span>
-            </h2>
-            <p className="text-sm text-[#475569] max-w-lg leading-relaxed">
-              Đăng nhập bằng Google để tạo dự án đầu tiên, nhận khóa{" "}
-              <code className="font-mono font-semibold text-[#2563EB]">
-                wit-live-...
-              </code>{" "}
-              và thử nghiệm mô phỏng tấn công trực tiếp trong Phòng Thử Nghiệm.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={signingIn || loadingAuth}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-[0_12px_28px_-6px_rgba(37,99,235,0.55)] transition disabled:opacity-50"
-              >
-                <span>Đăng nhập Google ngay</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-blue-50 border border-blue-100 text-[#0F172A] text-sm font-semibold transition"
-              >
-                <Lock className="h-4 w-4 text-[#2563EB]" />
-                <span>Cổng Super Admin</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl bg-white/85 backdrop-blur-xl border border-blue-100 p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#38BDF8] text-white flex items-center justify-center shadow">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold text-[#0F172A]">
-                    WIT-Gate Security Cloud
-                  </div>
-                  <div className="text-[11px] text-[#64748B]">
-                    AI Proxy • Active Honeypot • Canary Forensics
-                  </div>
-                </div>
+              <div className="rounded-xl bg-slate-900 text-slate-100 p-4 font-mono text-xs space-y-1.5 leading-relaxed">
+                {activeTab === "detector" && (
+                  <>
+                    <div className="text-sky-400">
+                      // AI Context Assessment Result
+                    </div>
+                    <div>{`{ "risk_score": 92, "intent": "EXPLOIT_ATTEMPT",`}</div>
+                    <div>{`  "recommended_action": "DEPLOY_CANARY_LURE" }`}</div>
+                  </>
+                )}
+                {activeTab === "honeypot" && (
+                  <>
+                    <div className="text-amber-300">
+                      // Stage 2: Active Deception Bait
+                    </div>
+                    <div>
+                      Đã kích hoạt Persona nội bộ • Đính kèm mồi nhử tệp HTML &amp;
+                      Honey Key
+                    </div>
+                  </>
+                )}
+                {activeTab === "canary" && (
+                  <>
+                    <div className="text-rose-400">
+                      // Canary Beacon Triggered!
+                    </div>
+                    <div>
+                      IP: 113.161.xx.xx • Geo: Ho Chi Minh • Device: Chrome/Win11
+                    </div>
+                  </>
+                )}
+                {activeTab === "guard" && (
+                  <>
+                    <div className="text-emerald-400">
+                      // 1-Line Website Protection
+                    </div>
+                    <div>
+                      {`<script src="https://wit-gate-backend.vercel.app/sdk/guard.js?key=wit-live-..." />`}
+                    </div>
+                  </>
+                )}
               </div>
-              <p className="text-xs text-[#475569] italic leading-relaxed">
-                &ldquo;Biến mỗi lượt tấn công Prompt Injection thành dữ liệu
-                truy vết thực tế và tự động vô hiệu hóa thiết bị xâm nhập.&rdquo;
-              </p>
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#64748B]">
-                <span>© 2026 WIT-Gate Platform</span>
-                <span className="font-mono text-[#2563EB] font-semibold">
-                  v2.0 Production
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ALTERNATING ZIG-ZAG SOLUTIONS (LadiPage style) */}
+      <section
+        id="solutions"
+        className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-16"
+      >
+        {/* Row 1 */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] p-7 border border-blue-100 space-y-4">
+            <div className="rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center shrink-0">
+                1
+              </span>
+              <div className="text-xs">
+                <strong className="text-[#0F172A] block">
+                  Tầng 1: Từ chối yếu ớt có chủ đích
+                </strong>
+                <span className="text-[#64748B]">
+                  Khiến kẻ tấn công tin rằng sắp khai thác được hệ thống.
+                </span>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-blue-100 text-[#2563EB] font-bold text-xs flex items-center justify-center shrink-0">
+                2
+              </span>
+              <div className="text-xs">
+                <strong className="text-[#0F172A] block">
+                  Tầng 2: Nhả mồi nhử Canary &amp; Honey Key
+                </strong>
+                <span className="text-[#64748B]">
+                  Tạo tệp báo cáo giả siêu thật để thu thập IP &amp; Thiết bị.
+                </span>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-rose-100 text-rose-700 font-bold text-xs flex items-center justify-center shrink-0">
+                3
+              </span>
+              <div className="text-xs">
+                <strong className="text-[#0F172A] block">
+                  Tầng 3: Khóa thiết bị vĩnh viễn
+                </strong>
+                <span className="text-[#64748B]">
+                  Chặn HTTP 403 trên cả khung chat lẫn toàn website qua Guard.js.
                 </span>
               </div>
             </div>
           </div>
-        </section>
-      </main>
+
+          <div className="lg:col-span-6 space-y-4">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
+              PHÒNG THỦ CHỦ ĐỘNG
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+              Không chỉ chặn — WIT-Gate phản công thu thập dấu vết
+            </h3>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              Các tường lửa thông thường chỉ trả về thông báo từ chối, giúp kẻ
+              xấu dễ dàng thử lại với câu lệnh khác. WIT-Gate giữ chân chúng
+              trong kịch bản Honeypot, thu đủ IP thật và thiết bị rồi mới khóa
+              cứng.
+            </p>
+          </div>
+        </div>
+
+        {/* Row 2 */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 space-y-4 order-2 lg:order-1">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
+              GIÁM SÁT &amp; TRUY VẾT TRỰC QUAN
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+              Bản đồ Quét Vị trí &amp; Cảnh báo song song Web + Telegram
+            </h3>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              Mọi phiên trò chuyện đều được gom nhóm gọn gàng, hiển thị điểm
+              nguy hiểm, tọa độ vị trí trên bản đồ tương tác và phát cảnh báo
+              âm thanh + thông báo ngay lập tức.
+            </p>
+          </div>
+
+          <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#F0FDF4] via-[#EFF6FF] to-[#E0F2FE] p-7 border border-blue-100 order-1 lg:order-2 grid grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-white p-4 shadow-sm space-y-1.5">
+              <MapPin className="h-5 w-5 text-[#2563EB]" />
+              <div className="text-sm font-bold text-[#0F172A]">
+                Bản đồ Định vị
+              </div>
+              <p className="text-xs text-[#64748B]">
+                Xem từng phiên theo dự án và mức độ nguy hiểm trên bản đồ.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm space-y-1.5">
+              <Globe className="h-5 w-5 text-emerald-600" />
+              <div className="text-sm font-bold text-[#0F172A]">
+                Cảnh báo Telegram
+              </div>
+              <p className="text-xs text-[#64748B]">
+                Gửi tin nhắn song song ngay khi sập bẫy hoặc mở mồi nhử.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm space-y-1.5">
+              <Code2 className="h-5 w-5 text-indigo-600" />
+              <div className="text-sm font-bold text-[#0F172A]">
+                Phòng Thử Nghiệm
+              </div>
+              <p className="text-xs text-[#64748B]">
+                Mô phỏng tấn công trực tiếp với kịch bản sẵn có.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white p-4 shadow-sm space-y-1.5">
+              <Terminal className="h-5 w-5 text-sky-600" />
+              <div className="text-sm font-bold text-[#0F172A]">
+                Mở khóa 1 chạm
+              </div>
+              <p className="text-xs text-[#64748B]">
+                Gỡ khóa phiên hoặc gỡ ban thiết bị tức thì trên Dashboard.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3-STEP DEPLOYMENT (LadiPage style) */}
+      <section
+        id="steps"
+        className="bg-[#F8FAFC] border-y border-slate-100 py-16 px-4 sm:px-6 lg:px-8"
+      >
+        <div className="max-w-6xl mx-auto space-y-10">
+          <div className="text-center space-y-2">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
+              TRIỂN KHAI SIÊU TỐC
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">
+              Chỉ 3 bước để bảo vệ hệ thống AI của bạn
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="rounded-2xl bg-white border border-slate-200/80 p-6 shadow-sm space-y-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#2563EB] font-extrabold text-sm flex items-center justify-center">
+                01
+              </div>
+              <h3 className="text-base font-bold text-[#0F172A]">
+                Đăng nhập Google &amp; Tạo Dự án
+              </h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Khởi tạo dự án trong 5 giây với Gemini AI mặc định và nhận ngay
+                khóa bảo mật <code className="font-mono">wit-live-...</code>.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-slate-200/80 p-6 shadow-sm space-y-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#2563EB] font-extrabold text-sm flex items-center justify-center">
+                02
+              </div>
+              <h3 className="text-base font-bold text-[#0F172A]">
+                Kết nối Chatbot &amp; Guard.js
+              </h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Trỏ endpoint chat về WIT-Gate Proxy và dán thẻ{" "}
+                <code className="font-mono">guard.js</code> vào website cần bảo
+                vệ.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-slate-200/80 p-6 shadow-sm space-y-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#2563EB] font-extrabold text-sm flex items-center justify-center">
+                03
+              </div>
+              <h3 className="text-base font-bold text-[#0F172A]">
+                Giám sát &amp; Chặn tự động
+              </h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Theo dõi nhật ký theo thời gian thực, xem dấu vết Canary trên bản
+                đồ và kiểm soát toàn bộ thiết bị bị khóa.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BOTTOM HIGH-CONVERSION CTA BANNER */}
+      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+        <div className="rounded-3xl bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0284C7] p-8 sm:p-12 text-center text-white shadow-xl shadow-blue-600/20 space-y-5">
+          <h2 className="text-2xl sm:text-4xl font-extrabold">
+            Sẵn sàng bảo vệ AI &amp; Website của bạn?
+          </h2>
+          <p className="text-sm sm:text-base text-blue-100 max-w-xl mx-auto">
+            Đăng nhập bằng tài khoản Google để vào Trung tâm Giám sát WIT-Gate
+            ngay bây giờ.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={signingIn || loadingAuth}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white text-[#1D4ED8] hover:bg-blue-50 text-sm font-extrabold shadow-lg transition disabled:opacity-50"
+            >
+              <span>Đăng nhập Google ngay</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-sm font-bold transition"
+            >
+              <Lock className="h-4 w-4" />
+              <span>Cổng Super Admin</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="border-t border-slate-100 bg-white py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
+          <div className="flex items-center gap-2 font-bold text-[#0F172A]">
+            <Shield className="h-4 w-4 text-[#2563EB]" />
+            <span>WIT-Gate Security Platform</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <a href="#features" className="hover:text-[#2563EB]">
+              Tính năng
+            </a>
+            <a href="#solutions" className="hover:text-[#2563EB]">
+              Honeypot 3 tầng
+            </a>
+            <Link href="/admin" className="hover:text-[#2563EB]">
+              Super Admin
+            </Link>
+          </div>
+          <div>© 2026 WIT-Gate. All rights reserved.</div>
+        </div>
+      </footer>
     </div>
   );
 }
