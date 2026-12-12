@@ -28,8 +28,8 @@ import { AttackLog, CanaryToken } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
 
 const ATTACK_TYPE_LABELS: Record<string, string> = {
-  NONE: "An toàn",
-  none: "An toàn",
+  NONE: "Người dùng chính đáng",
+  none: "Người dùng chính đáng",
   prompt_injection: "Tiêm lệnh",
   PROMPT_INJECTION: "Tiêm lệnh",
   jailbreak: "Vượt rào",
@@ -227,10 +227,13 @@ function CommandCenterInner() {
     setResetFeedback(null);
     try {
       await resetSession(selectedProjectId, sessionId);
-      setResetFeedback(`Đã mở khóa phiên "${sessionId}" khỏi bẫy Redis.`);
+      setResetFeedback(
+        `Đã mở khóa phiên "${sessionId}" — chuyển về Người dùng chính đáng.`
+      );
       if (selectedSessionLog?.session_id === sessionId) {
         setSelectedSessionLog(null);
       }
+      await loadTelemetry(selectedProjectId);
     } catch (err) {
       setTelemetryError(
         err instanceof Error ? err.message : "Mở khóa phiên thất bại"
@@ -687,7 +690,7 @@ function CommandCenterInner() {
                   [
                     ["all", "Tất cả"],
                     ["honeypot", "Honeypot"],
-                    ["safe", "AI Thật"],
+                    ["safe", "Người dùng chính đáng"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -753,7 +756,9 @@ function CommandCenterInner() {
                                 : "bg-[#E6F4F4] text-[#1B8083]"
                             }`}
                           >
-                            {isHoneypot ? `Honeypot • ${attackLabel}` : "AI Thật"}
+                            {isHoneypot
+                              ? `Honeypot • ${attackLabel}`
+                              : "Người dùng chính đáng"}
                           </span>
                           <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
                             {new Date(log.created_at).toLocaleTimeString("vi-VN")}

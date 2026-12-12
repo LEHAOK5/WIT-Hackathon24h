@@ -171,14 +171,23 @@ export default function PlaygroundPage() {
     await sendMessage(input);
   };
 
-  const handleReset = async () => {
-    if (selectedProjectId) {
-      try {
-        await resetSession(selectedProjectId, sessionId);
-      } catch {
-        // Ignore if not trapped yet
-      }
+  const handleUnlockCurrentSession = async () => {
+    if (!selectedProjectId) return;
+    try {
+      await resetSession(selectedProjectId, sessionId);
+      setMessages((prev) =>
+        prev.map((m) => ({ ...m, isHoneypot: false }))
+      );
+      await refreshSessionTelemetry();
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Mở khóa phiên thất bại"
+      );
     }
+  };
+
+  const handleNewSession = () => {
     setSessionId(`phien-test-${Math.random().toString(36).slice(2, 7)}`);
     setMessages([]);
     setSessionLogs([]);
@@ -204,14 +213,26 @@ export default function PlaygroundPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#105E62] hover:bg-[#1B8083] text-xs font-semibold text-white shadow-sm transition self-start"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Tạo phiên mới / Mở khóa bẫy
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {defenseState !== "SAFE" && (
+            <button
+              type="button"
+              onClick={handleUnlockCurrentSession}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F58634] hover:bg-[#e07322] text-xs font-semibold text-white shadow-sm transition"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Mở khóa phiên này
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleNewSession}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#105E62] hover:bg-[#1B8083] text-xs font-semibold text-white shadow-sm transition"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Phiên mới
+          </button>
+        </div>
       </div>
 
       {/* 4-Field Config Strip */}
@@ -313,7 +334,7 @@ export default function PlaygroundPage() {
               messages.map((msg, idx) => {
                 const isUser = msg.role === "user";
                 const urls = !isUser ? extractUrls(msg.content) : [];
-                const isHoneyBubble = !isUser && (msg.isHoneypot || urls.length > 0);
+                const isHoneyBubble = !isUser && Boolean(msg.isHoneypot);
                 return (
                   <div
                     key={idx}
@@ -422,7 +443,7 @@ export default function PlaygroundPage() {
                   </div>
                   <div>
                     <div className="text-lg font-bold text-[#105E62]">
-                      AN TOÀN — AI THẬT
+                      AN TOÀN — NGƯỜI DÙNG CHÍNH ĐÁNG
                     </div>
                     <p className="text-xs text-[#64748B]">
                       Hội thoại sạch, đang đi thẳng tới AI gốc của bạn.
@@ -473,7 +494,7 @@ export default function PlaygroundPage() {
                     : "text-[#64748B]"
                 }`}
               >
-                1. An toàn
+                1. Chính đáng
               </div>
               <div
                 className={`py-1.5 rounded-full ${
