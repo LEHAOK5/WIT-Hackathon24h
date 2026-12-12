@@ -36,14 +36,15 @@ import {
 
 const DECOY_TYPE_BADGES: Record<string, { label: string; cls: string }> = {
   HONEY_FILE_CSV: { label: "HONEY_FILE_CSV", cls: "bg-[#2ECC71]/15 text-[#15803D]" },
-  HONEY_FILE_JSON: { label: "HONEY_FILE_JSON", cls: "bg-[#38D9D6]/20 text-[#0F766E]" },
+  HONEY_FILE_JSON: { label: "HONEY_FILE_JSON", cls: "bg-[#29B6F6]/20 text-[#0F766E]" },
   HONEY_FILE_ENV: { label: "HONEY_FILE_ENV", cls: "bg-[#F59E0B]/20 text-[#B45309]" },
   HONEY_AWS_KEY: { label: "HONEY_AWS_KEY", cls: "bg-[#FF5A5F]/15 text-[#B91C1C]" },
-  HONEY_API_KEY: { label: "HONEY_API_KEY", cls: "bg-[#4B3B9B]/15 text-[#4B3B9B]" },
+  HONEY_API_KEY: { label: "HONEY_API_KEY", cls: "bg-[#1565C0]/15 text-[#1565C0]" },
   canary_url: { label: "CANARY_HTML", cls: "bg-[#FF5A5F]/15 text-[#B91C1C]" },
-  honey_api_key: { label: "HONEY_API_KEY", cls: "bg-[#4B3B9B]/15 text-[#4B3B9B]" },
+  honey_api_key: { label: "HONEY_API_KEY", cls: "bg-[#1565C0]/15 text-[#1565C0]" },
 };
 import { usePortal } from "@/components/PortalContext";
+import { HeroBanner } from "@/components/HeroBanner";
 
 const ATTACK_TYPE_LABELS: Record<string, string> = {
   NONE: "Người dùng chính đáng",
@@ -65,8 +66,8 @@ function AreaWaveChart() {
     <svg viewBox="0 0 180 64" className="w-full h-14 overflow-visible" aria-hidden="true">
       <defs>
         <linearGradient id="areaIndigo" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#4B3B9B" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#4B3B9B" stopOpacity="0.12" />
+          <stop offset="0%" stopColor="#1565C0" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#29B6F6" stopOpacity="0.1" />
         </linearGradient>
       </defs>
       <path
@@ -76,7 +77,7 @@ function AreaWaveChart() {
       <path
         d="M0 54 C24 44, 38 18, 62 28 C84 37, 98 12, 122 22 C144 31, 158 8, 180 14"
         fill="none"
-        stroke="#4B3B9B"
+        stroke="#1565C0"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
@@ -89,8 +90,8 @@ function CyanLineChart() {
     <svg viewBox="0 0 180 64" className="w-full h-14 overflow-visible" aria-hidden="true">
       <defs>
         <linearGradient id="cyanGlow" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#38D9D6" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#38D9D6" stopOpacity="0" />
+          <stop offset="0%" stopColor="#29B6F6" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#29B6F6" stopOpacity="0" />
         </linearGradient>
       </defs>
       <path
@@ -100,7 +101,7 @@ function CyanLineChart() {
       <path
         d="M8 44 L44 30 L80 38 L116 18 L152 24 L174 10"
         fill="none"
-        stroke="#38D9D6"
+        stroke="#29B6F6"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -119,7 +120,7 @@ function CyanLineChart() {
           cy={cy}
           r="3.5"
           fill="#FFFFFF"
-          stroke="#38D9D6"
+          stroke="#29B6F6"
           strokeWidth="2"
         />
       ))}
@@ -139,7 +140,7 @@ function AlternatingBarChart() {
           width="14"
           height={h}
           rx="7"
-          fill={i % 2 === 0 ? "#4B3B9B" : "#38D9D6"}
+          fill={i % 2 === 0 ? "#1565C0" : "#29B6F6"}
         />
       ))}
     </svg>
@@ -169,7 +170,7 @@ function DonutRatioChart({ rate }: { rate: number }) {
           cy="34"
           r={r}
           fill="none"
-          stroke="#38D9D6"
+          stroke="#29B6F6"
           strokeWidth="9"
           strokeDasharray={`${safeLen} ${circ}`}
           strokeLinecap="round"
@@ -180,7 +181,7 @@ function DonutRatioChart({ rate }: { rate: number }) {
           cy="34"
           r={r}
           fill="none"
-          stroke="#4B3B9B"
+          stroke="#1565C0"
           strokeWidth="9"
           strokeDasharray={`${trapLen} ${circ}`}
           strokeLinecap="round"
@@ -189,12 +190,12 @@ function DonutRatioChart({ rate }: { rate: number }) {
       </svg>
 
       <div className="space-y-1 text-[11px]">
-        <div className="flex items-center gap-1.5 text-[#1A1A2E] font-bold tabular-nums">
-          <span className="w-2 h-2 rounded-full bg-[#4B3B9B]" />
+        <div className="flex items-center gap-1.5 text-[#0F172A] font-bold tabular-nums">
+          <span className="w-2 h-2 rounded-full bg-[#1565C0]" />
           Bẫy: {clamped}%
         </div>
-        <div className="flex items-center gap-1.5 text-[#8E8EA9] font-medium tabular-nums">
-          <span className="w-2 h-2 rounded-full bg-[#38D9D6]" />
+        <div className="flex items-center gap-1.5 text-[#64748B] font-medium tabular-nums">
+          <span className="w-2 h-2 rounded-full bg-[#29B6F6]" />
           Sạch: {100 - clamped}%
         </div>
       </div>
@@ -534,22 +535,22 @@ function CommandCenterInner() {
 
   if (!loadingProjects && projects.length === 0) {
     return (
-      <div className="rounded-[24px] bg-[#F8F7FC] p-10 text-center space-y-4 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)]">
-        <div className="w-16 h-16 rounded-2xl bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center mx-auto">
+      <div className="rounded-[24px] bg-[#F8FBFF] p-10 text-center space-y-4 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)]">
+        <div className="w-16 h-16 rounded-2xl bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center mx-auto">
           <ShieldCheck className="h-8 w-8" />
         </div>
         <div className="space-y-1.5">
-          <h2 className="text-xl font-bold text-[#1A1A2E]">
+          <h2 className="text-xl font-bold text-[#0F172A]">
             Chưa có Dự án AI nào được bảo vệ
           </h2>
-          <p className="text-sm text-[#8E8EA9] max-w-md mx-auto">
+          <p className="text-sm text-[#64748B] max-w-md mx-auto">
             Tạo dự án đầu tiên để nhận khóa{" "}
-            <code className="font-mono text-[#4B3B9B]">wit-live-...</code> và bắt đầu giám sát hội thoại AI.
+            <code className="font-mono text-[#1565C0]">wit-live-...</code> và bắt đầu giám sát hội thoại AI.
           </p>
         </div>
         <Link
           href="/projects"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white font-semibold text-sm shadow-md transition"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white font-semibold text-sm shadow-md transition"
         >
           + Thêm Dự án mới
         </Link>
@@ -569,25 +570,46 @@ function CommandCenterInner() {
       )}
 
       {resetFeedback && (
-        <div className="rounded-[18px] bg-[#2ECC71]/15 px-4 py-3 text-xs font-semibold text-[#1A1A2E]">
+        <div className="rounded-[18px] bg-[#2ECC71]/15 px-4 py-3 text-xs font-semibold text-[#0F172A]">
           {resetFeedback}
         </div>
       )}
 
       {/* TAB 1: TỔNG QUAN */}
       {activeTab === "overview" && (
-        <div className="space-y-7">
+        <div className="space-y-6">
+          <HeroBanner
+            badge="Command Center"
+            title="Trung tâm Giám sát & Phòng thủ AI Thời gian thực"
+            subtitle="Phân tích ngữ cảnh hội thoại, tự động điều hướng kẻ tấn công sang Honeypot đa tầng và truy vết dấu vết Canary."
+            actions={
+              <>
+                <Link
+                  href="/playground"
+                  className="px-4 py-2 rounded-xl bg-white text-[#1565C0] hover:bg-sky-50 text-xs font-bold shadow-sm transition"
+                >
+                  Phòng Thử Nghiệm
+                </Link>
+                <Link
+                  href="/projects"
+                  className="px-4 py-2 rounded-xl bg-[#0F172A]/25 hover:bg-[#0F172A]/40 text-white border border-white/25 text-xs font-bold transition"
+                >
+                  + Tạo Dự án mới
+                </Link>
+              </>
+            }
+          />
           {/* Middle Row: 2 Columns */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Dark Credit-Card Style Project & API Key Cards */}
             <div className="lg:col-span-5 space-y-3.5">
-              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.16)] flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#1A1A2E]">
+              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.16)] flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#0F172A]">
                   Dự án &amp; Khóa API
                 </h2>
                 <Link
                   href="/projects"
-                  className="px-3 py-1 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B] transition"
+                  className="px-3 py-1 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-xs font-semibold text-[#1565C0] transition"
                 >
                   Quản lý ›
                 </Link>
@@ -601,13 +623,13 @@ function CommandCenterInner() {
                       key={p.id}
                       onClick={() => setSelectedProjectId(p.id)}
                       className={`relative overflow-hidden rounded-[18px] p-5 text-white cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-[0_18px_38px_-10px_rgba(30,27,75,0.45),0_6px_14px_-4px_rgba(30,27,75,0.2)] border border-white/15 ${
-                        isSelected ? "ring-2 ring-[#38D9D6]" : "opacity-90 hover:opacity-100"
+                        isSelected ? "ring-2 ring-[#29B6F6]" : "opacity-90 hover:opacity-100"
                       }`}
                       style={{
                         background:
                           idx === 0
-                            ? "linear-gradient(135deg, #1E1B4B 0%, #23235B 65%, #312E81 100%)"
-                            : "linear-gradient(135deg, #23235B 0%, #1E1B4B 70%, #2E286B 100%)",
+                            ? "linear-gradient(135deg, #0F172A 0%, #1565C0 65%, #312E81 100%)"
+                            : "linear-gradient(135deg, #1565C0 0%, #0F172A 70%, #2E286B 100%)",
                       }}
                     >
                       {/* Decorative Pattern */}
@@ -620,13 +642,13 @@ function CommandCenterInner() {
                           <path
                             d="M10 75 Q 55 30, 100 58 T 195 25"
                             fill="none"
-                            stroke="#38D9D6"
+                            stroke="#29B6F6"
                             strokeWidth="3"
                           />
                           <path
                             d="M25 88 Q 70 45, 118 68 T 205 40"
                             fill="none"
-                            stroke="#38D9D6"
+                            stroke="#29B6F6"
                             strokeWidth="1.5"
                           />
                         </svg>
@@ -641,7 +663,7 @@ function CommandCenterInner() {
                             cy="50"
                             r="32"
                             fill="none"
-                            stroke="#38D9D6"
+                            stroke="#29B6F6"
                             strokeWidth="1.5"
                           />
                           <circle
@@ -656,8 +678,8 @@ function CommandCenterInner() {
                       )}
 
                       <div className="relative z-10 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#38D9D6]">
-                          <span className="w-2 h-2 rounded-full bg-[#38D9D6]" />
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#29B6F6]">
+                          <span className="w-2 h-2 rounded-full bg-[#29B6F6]" />
                           Đang bảo vệ
                         </span>
                         <ShieldCheck className="h-4 w-4 text-white/70" />
@@ -678,7 +700,7 @@ function CommandCenterInner() {
                 {/* Dashed "+ Thêm Dự án mới" button */}
                 <Link
                   href="/projects"
-                  className="flex items-center justify-center gap-2 w-full py-3.5 rounded-[18px] bg-[#F4F2FB] hover:bg-[#EDEAF8] border-2 border-dashed border-[#4B3B9B]/30 text-xs font-bold text-[#4B3B9B] transition"
+                  className="flex items-center justify-center gap-2 w-full py-3.5 rounded-[18px] bg-[#F4F8FD] hover:bg-[#EFF6FF] border-2 border-dashed border-[#1565C0]/30 text-xs font-bold text-[#1565C0] transition"
                 >
                   <Plus className="h-4 w-4" />
                   Thêm Dự án mới
@@ -689,9 +711,9 @@ function CommandCenterInner() {
             {/* Right: Conversation Logs Card List */}
             <div className="lg:col-span-7 space-y-3.5">
               {/* Top Summary Bar aligned with left header */}
-              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.16)] flex flex-wrap items-center justify-between gap-2">
+              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.16)] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-bold text-[#1A1A2E] tabular-nums pr-1">
+                  <span className="font-bold text-[#0F172A] tabular-nums pr-1">
                     {groupedSessions.length} phiên ({stats.totalEvents} yêu cầu)
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#2ECC71]/15 font-semibold text-[#2ECC71] tabular-nums">
@@ -707,7 +729,7 @@ function CommandCenterInner() {
                     type="button"
                     disabled={pageIdx === 0}
                     onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-                    className="w-7 h-7 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center disabled:opacity-40 transition"
+                    className="w-7 h-7 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center disabled:opacity-40 transition"
                     aria-label="Trang trước"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -716,7 +738,7 @@ function CommandCenterInner() {
                     type="button"
                     disabled={pageIdx >= maxPage}
                     onClick={() => setPageIdx((p) => Math.min(maxPage, p + 1))}
-                    className="w-7 h-7 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center disabled:opacity-40 transition"
+                    className="w-7 h-7 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center disabled:opacity-40 transition"
                     aria-label="Trang sau"
                   >
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -725,15 +747,15 @@ function CommandCenterInner() {
               </div>
 
               {pagedSessions.length === 0 ? (
-                <div className="rounded-[18px] bg-[#F8F7FC] p-10 text-center text-xs text-[#8E8EA9]">
+                <div className="rounded-[18px] bg-[#F8FBFF] p-10 text-center text-xs text-[#64748B]">
                   Chưa có hội thoại nào. Hãy thử nghiệm ở Phòng Thử Nghiệm hoặc chat trên web của bạn.
                 </div>
               ) : (
                 <div className="space-y-3">
                   {/* First-arrived Session Highlighted inside dashed lavender container */}
                   {highlightedSession && (
-                    <div className="rounded-[18px] bg-[#F4F2FB]/80 border border-dashed border-[#4B3B9B]/30 p-2">
-                      <div className="rounded-[14px] bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="rounded-[18px] bg-[#F4F8FD]/80 border border-dashed border-[#1565C0]/30 p-2">
+                      <div className="rounded-[14px] bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
                             className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
@@ -750,19 +772,19 @@ function CommandCenterInner() {
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-[#1A1A2E] truncate">
+                              <span className="font-mono text-xs font-bold text-[#0F172A] truncate">
                                 {highlightedSession.session_id}
                               </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B] tabular-nums">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1565C0] tabular-nums">
                                 {highlightedSession.messages.length} tin nhắn
                               </span>
-                              <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
+                              <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
                                 {new Date(
                                   highlightedSession.firstSeenAt
                                 ).toLocaleTimeString("vi-VN")}
                               </span>
                             </div>
-                            <p className="text-xs text-[#8E8EA9] truncate mt-0.5">
+                            <p className="text-xs text-[#64748B] truncate mt-0.5">
                               {highlightedSession.latestLog.user_prompt}
                             </p>
                           </div>
@@ -783,7 +805,7 @@ function CommandCenterInner() {
                             onClick={() =>
                               setSelectedSessionId(highlightedSession.session_id)
                             }
-                            className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] text-xs font-semibold transition"
+                            className="px-3 py-1.5 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] text-xs font-semibold transition"
                           >
                             Chi tiết
                           </button>
@@ -796,7 +818,7 @@ function CommandCenterInner() {
                               disabled={
                                 resettingSession === highlightedSession.session_id
                               }
-                              className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                              className="px-3.5 py-1.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-xs font-semibold transition disabled:opacity-50"
                             >
                               {resettingSession === highlightedSession.session_id
                                 ? "Đang mở..."
@@ -813,7 +835,7 @@ function CommandCenterInner() {
                     {otherPagedSessions.map((session) => (
                       <div
                         key={session.session_id}
-                        className="rounded-[16px] bg-white hover:bg-white p-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.14),0_2px_6px_-2px_rgba(26,26,46,0.05)] hover:-translate-y-0.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200"
+                        className="rounded-[16px] bg-white hover:bg-white p-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.14),0_2px_6px_-2px_rgba(26,26,46,0.05)] hover:-translate-y-0.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -831,19 +853,19 @@ function CommandCenterInner() {
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-[#1A1A2E] truncate">
+                              <span className="font-mono text-xs font-bold text-[#0F172A] truncate">
                                 {session.session_id}
                               </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B] tabular-nums">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1565C0] tabular-nums">
                                 {session.messages.length} tin nhắn
                               </span>
-                              <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
+                              <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
                                 {new Date(
                                   session.firstSeenAt
                                 ).toLocaleTimeString("vi-VN")}
                               </span>
                             </div>
-                            <p className="text-xs text-[#8E8EA9] truncate mt-0.5">
+                            <p className="text-xs text-[#64748B] truncate mt-0.5">
                               {session.latestLog.user_prompt}
                             </p>
                           </div>
@@ -864,7 +886,7 @@ function CommandCenterInner() {
                             onClick={() =>
                               setSelectedSessionId(session.session_id)
                             }
-                            className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] text-xs font-semibold transition"
+                            className="px-3 py-1.5 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] text-xs font-semibold transition"
                           >
                             Chi tiết
                           </button>
@@ -875,7 +897,7 @@ function CommandCenterInner() {
                                 handleResetSession(session.session_id)
                               }
                               disabled={resettingSession === session.session_id}
-                              className="px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                              className="px-3.5 py-1.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-xs font-semibold transition disabled:opacity-50"
                             >
                               {resettingSession === session.session_id
                                 ? "Đang mở..."
@@ -894,12 +916,12 @@ function CommandCenterInner() {
           {/* Bottom Row: Tổng quan nhanh hệ thống (4 equal KPI Cards with SVG Charts) */}
           <section className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#1A1A2E]">
+              <h2 className="text-sm font-bold text-[#0F172A]">
                 Tổng quan nhanh hệ thống
               </h2>
               <Link
                 href="/?tab=logs"
-                className="text-xs font-semibold text-[#4B3B9B] hover:text-[#3D2F82]"
+                className="text-xs font-semibold text-[#1565C0] hover:text-[#0D47A1]"
               >
                 Xem toàn bộ nhật ký ›
               </Link>
@@ -907,72 +929,72 @@ function CommandCenterInner() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {/* KPI 1: Area Chart */}
-              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
+              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="text-xs font-medium text-[#8E8EA9]">
+                    <div className="text-xs font-medium text-[#64748B]">
                       Tổng lượt hỏi AI
                     </div>
-                    <div className="text-2xl font-bold text-[#1A1A2E] mt-1 tabular-nums">
+                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
                       {stats.totalEvents}
                     </div>
                   </div>
-                  <span className="w-7 h-7 rounded-full bg-[#2ECC71]/15 text-[#2ECC71] flex items-center justify-center">
+                  <span className="bg-sky-50 text-blue-600 rounded-full p-2.5 flex items-center justify-center">
                     <ArrowUpRight className="h-4 w-4" />
                   </span>
                 </div>
                 <AreaWaveChart />
               </div>
 
-              {/* KPI 2: Cyan Line Chart */}
-              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
+              {/* KPI 2: Sky Line Chart */}
+              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="text-xs font-medium text-[#8E8EA9]">
+                    <div className="text-xs font-medium text-[#64748B]">
                       Phiên đang bị bẫy
                     </div>
-                    <div className="text-2xl font-bold text-[#1A1A2E] mt-1 tabular-nums">
+                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
                       {stats.uniqueTrappedSessions}
                     </div>
                   </div>
-                  <span className="w-7 h-7 rounded-full bg-[#2ECC71]/15 text-[#2ECC71] flex items-center justify-center">
-                    <ArrowUpRight className="h-4 w-4" />
+                  <span className="bg-amber-50 text-amber-600 rounded-full p-2.5 flex items-center justify-center">
+                    <ShieldAlert className="h-4 w-4" />
                   </span>
                 </div>
                 <CyanLineChart />
               </div>
 
               {/* KPI 3: Bar Chart */}
-              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
+              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="text-xs font-medium text-[#8E8EA9]">
+                    <div className="text-xs font-medium text-[#64748B]">
                       Mồi nhử đã tung
                     </div>
-                    <div className="text-2xl font-bold text-[#1A1A2E] mt-1 tabular-nums">
+                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
                       {stats.totalCanaries}
                     </div>
                   </div>
-                  <span className="w-7 h-7 rounded-full bg-[#2ECC71]/15 text-[#2ECC71] flex items-center justify-center">
-                    <ArrowUpRight className="h-4 w-4" />
+                  <span className="bg-rose-50 text-rose-600 rounded-full p-2.5 flex items-center justify-center">
+                    <Globe className="h-4 w-4" />
                   </span>
                 </div>
                 <AlternatingBarChart />
               </div>
 
               {/* KPI 4: Donut Chart */}
-              <div className="rounded-[18px] bg-white p-5 border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.2),0_4px_12px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
+              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="text-xs font-medium text-[#8E8EA9]">
+                    <div className="text-xs font-medium text-[#64748B]">
                       Tỷ lệ chuyển hướng bẫy
                     </div>
-                    <div className="text-2xl font-bold text-[#1A1A2E] mt-1 tabular-nums">
+                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
                       {stats.blockRate}%
                     </div>
                   </div>
-                  <span className="w-7 h-7 rounded-full bg-[#2ECC71]/15 text-[#2ECC71] flex items-center justify-center">
-                    <ArrowUpRight className="h-4 w-4" />
+                  <span className="bg-emerald-50 text-emerald-600 rounded-full p-2.5 flex items-center justify-center">
+                    <ShieldCheck className="h-4 w-4" />
                   </span>
                 </div>
                 <DonutRatioChart rate={stats.blockRate} />
@@ -985,29 +1007,29 @@ function CommandCenterInner() {
       {/* TAB 2: NHẬT KÝ ĐẦY ĐỦ */}
       {activeTab === "logs" && (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white px-5 py-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.15)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="rounded-2xl bg-white px-5 py-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.15)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#1A1A2E] truncate">
+              <h2 className="text-base font-bold text-[#0F172A] truncate">
                 Nhật ký Hội thoại &amp; Phát hiện Tấn công
               </h2>
-              <p className="text-xs text-[#8E8EA9] mt-0.5 truncate">
+              <p className="text-xs text-[#64748B] mt-0.5 truncate">
                 Cập nhật mỗi 2 giây • Bấm &ldquo;Mở khóa phiên&rdquo; nếu nhận nhầm Người dùng chính đáng
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[#8E8EA9] absolute left-3 top-2.5" />
+                <Search className="h-3.5 w-3.5 text-[#64748B] absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm mã phiên, nội dung..."
-                  className="bg-[#F4F2FB] rounded-full pl-8 pr-3.5 py-1.5 text-xs text-[#1A1A2E] placeholder:text-[#8E8EA9] w-44 sm:w-48 focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+                  className="bg-[#F4F8FD] rounded-full pl-8 pr-3.5 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] w-44 sm:w-48 focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
                 />
               </div>
 
-              <div className="inline-flex bg-[#F4F2FB] rounded-full p-0.5 text-[11px]">
+              <div className="inline-flex bg-[#F4F8FD] rounded-full p-0.5 text-[11px]">
                 {(
                   [
                     ["all", "Tất cả"],
@@ -1021,8 +1043,8 @@ function CommandCenterInner() {
                     onClick={() => setLogFilter(key)}
                     className={`px-3 py-1 rounded-full font-semibold transition ${
                       logFilter === key
-                        ? "bg-[#4B3B9B] text-white shadow-sm"
-                        : "text-[#8E8EA9] hover:text-[#1A1A2E]"
+                        ? "bg-[#1565C0] text-white shadow-sm"
+                        : "text-[#64748B] hover:text-[#0F172A]"
                     }`}
                   >
                     {label}
@@ -1034,14 +1056,14 @@ function CommandCenterInner() {
 
           <div className="space-y-2.5">
             {filteredSessions.length === 0 ? (
-              <div className="rounded-[18px] bg-[#F8F7FC] p-10 text-center text-sm text-[#8E8EA9]">
+              <div className="rounded-[18px] bg-[#F8FBFF] p-10 text-center text-sm text-[#64748B]">
                 Không có phiên hội thoại nào phù hợp.
               </div>
             ) : (
               filteredSessions.map((session) => (
                 <div
                   key={session.session_id}
-                  className="bg-white rounded-[16px] px-4 py-3 border border-white/90 shadow-[0_8px_22px_-8px_rgba(75,59,155,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  className="bg-white rounded-[16px] px-4 py-3 border border-white/90 shadow-[0_8px_22px_-8px_rgba(21,101,192,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div
@@ -1060,7 +1082,7 @@ function CommandCenterInner() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#1A1A2E]">
+                        <span className="font-mono text-xs font-bold text-[#0F172A]">
                           {session.session_id}
                         </span>
                         <span
@@ -1074,10 +1096,10 @@ function CommandCenterInner() {
                             ? `Honeypot • ${session.attackLabel}`
                             : "Người dùng chính đáng"}
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B] tabular-nums">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1565C0] tabular-nums">
                           {session.messages.length} tin nhắn
                         </span>
-                        <span className="text-[11px] font-mono text-[#8E8EA9] tabular-nums">
+                        <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
                           {new Date(session.firstSeenAt).toLocaleTimeString(
                             "vi-VN"
                           )}
@@ -1089,12 +1111,12 @@ function CommandCenterInner() {
                         </span>
                       </div>
                       <p
-                        className="text-xs text-[#1A1A2E] mt-0.5 truncate"
+                        className="text-xs text-[#0F172A] mt-0.5 truncate"
                         title={session.latestLog.user_prompt}
                       >
                         {session.latestLog.user_prompt}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono text-[#8E8EA9]">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono text-[#64748B]">
                         <span>IP: {session.clientIp}</span>
                         <span>Vị trí: {session.geoShort || "Nội bộ"}</span>
                         <span
@@ -1126,7 +1148,7 @@ function CommandCenterInner() {
                     <button
                       type="button"
                       onClick={() => setSelectedSessionId(session.session_id)}
-                      className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-semibold text-[#4B3B9B] transition"
+                      className="px-3 py-1.5 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[11px] font-semibold text-[#1565C0] transition"
                     >
                       Chi tiết ({session.messages.length})
                     </button>
@@ -1136,7 +1158,7 @@ function CommandCenterInner() {
                         type="button"
                         onClick={() => handleResetSession(session.session_id)}
                         disabled={resettingSession === session.session_id}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-[11px] font-semibold transition disabled:opacity-50"
                       >
                         <RotateCcw className="h-3 w-3" />
                         {resettingSession === session.session_id
@@ -1158,10 +1180,10 @@ function CommandCenterInner() {
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#1A1A2E]">
+                  <h3 className="text-base font-bold text-[#0F172A]">
                     Danh sách Thiết bị bị khóa (Banned Devices)
                   </h3>
-                  <p className="text-xs text-[#8E8EA9]">
+                  <p className="text-xs text-[#64748B]">
                     Các thiết bị &amp; IP bị chặn vĩnh viễn ở Giai đoạn 3 hoặc khi kích hoạt mồi nhử Canary
                   </p>
                 </div>
@@ -1183,16 +1205,16 @@ function CommandCenterInner() {
               </div>
             </div>
 
-            <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+            <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(21,101,192,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
               {bannedDevices.length === 0 ? (
-                <div className="p-8 text-center text-sm text-[#8E8EA9]">
+                <div className="p-8 text-center text-sm text-[#64748B]">
                   Chưa có thiết bị nào bị khóa trong dự án này.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                      <tr className="bg-[#F8FBFF] border-b border-[#EFF6FF] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                         <th className="py-3.5 px-4">Device ID</th>
                         <th className="py-3.5 px-4">Địa chỉ IP</th>
                         <th className="py-3.5 px-4">Lý do khóa</th>
@@ -1200,7 +1222,7 @@ function CommandCenterInner() {
                         <th className="py-3.5 px-4 text-right">Hành động</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                    <tbody className="divide-y divide-[#F4F8FD] text-xs">
                       {bannedDevices.map((dev) => {
                         const d = new Date(dev.banned_at);
                         const bannedTime = `${d.toLocaleTimeString("vi-VN", {
@@ -1217,7 +1239,7 @@ function CommandCenterInner() {
                         })}`;
                         return (
                           <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
-                            <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#0F172A]">
                               {dev.device_id}
                             </td>
                             <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
@@ -1228,7 +1250,7 @@ function CommandCenterInner() {
                                 {dev.reason || "AUTO_BAN"}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                            <td className="py-3.5 px-4 font-mono text-[#64748B] tabular-nums whitespace-nowrap">
                               {bannedTime}
                             </td>
                             <td className="py-3.5 px-4 text-right">
@@ -1261,10 +1283,10 @@ function CommandCenterInner() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-[#1A1A2E]">
+              <h2 className="text-lg font-bold text-[#0F172A]">
                 Danh sách Thiết bị bị khóa (Banned Devices)
               </h2>
-              <p className="text-xs text-[#8E8EA9] mt-0.5">
+              <p className="text-xs text-[#64748B] mt-0.5">
                 Quản lý &amp; mở khóa tức thì các thiết bị / IP đang bị chặn bởi WIT-Gate (xóa cả khóa Redis lẫn Supabase)
               </p>
             </div>
@@ -1285,16 +1307,16 @@ function CommandCenterInner() {
             </div>
           </div>
 
-          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(21,101,192,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
             {bannedDevices.length === 0 ? (
-              <div className="p-10 text-center text-sm text-[#8E8EA9]">
+              <div className="p-10 text-center text-sm text-[#64748B]">
                 Chưa có thiết bị nào bị khóa trong dự án này.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                    <tr className="bg-[#F8FBFF] border-b border-[#EFF6FF] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       <th className="py-3.5 px-4">Device ID</th>
                       <th className="py-3.5 px-4">Địa chỉ IP</th>
                       <th className="py-3.5 px-4">Lý do khóa</th>
@@ -1302,7 +1324,7 @@ function CommandCenterInner() {
                       <th className="py-3.5 px-4 text-right">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                  <tbody className="divide-y divide-[#F4F8FD] text-xs">
                     {bannedDevices.map((dev) => {
                       const d = new Date(dev.banned_at);
                       const bannedTime = `${d.toLocaleTimeString("vi-VN", {
@@ -1319,7 +1341,7 @@ function CommandCenterInner() {
                       })}`;
                       return (
                         <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
-                          <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#0F172A]">
                             {dev.device_id}
                           </td>
                           <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
@@ -1330,7 +1352,7 @@ function CommandCenterInner() {
                               {dev.reason || "AUTO_BAN"}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono text-[#64748B] tabular-nums whitespace-nowrap">
                             {bannedTime}
                           </td>
                           <td className="py-3.5 px-4 text-right">
@@ -1360,7 +1382,7 @@ function CommandCenterInner() {
       {/* Confirm Clear All Banned Devices Modal */}
       {confirmClearAllOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !clearingAllBans && setConfirmClearAllOpen(false)}
         >
           <div
@@ -1372,10 +1394,10 @@ function CommandCenterInner() {
                 <Unlock className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#1A1A2E]">
+                <h3 className="text-base font-bold text-[#0F172A]">
                   Xác nhận mở khóa tất cả thiết bị?
                 </h3>
-                <p className="text-xs text-[#8E8EA9]">
+                <p className="text-xs text-[#64748B]">
                   Toàn bộ {bannedDevices.length} thiết bị và IP đang bị khóa trong dự án này sẽ được gỡ khỏi Redis và Supabase ngay lập tức.
                 </p>
               </div>
@@ -1385,7 +1407,7 @@ function CommandCenterInner() {
                 type="button"
                 disabled={clearingAllBans}
                 onClick={() => setConfirmClearAllOpen(false)}
-                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+                className="px-4 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-xs font-semibold text-[#1565C0]"
               >
                 Hủy
               </button>
@@ -1407,10 +1429,10 @@ function CommandCenterInner() {
         <div className="space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#1A1A2E]">
+              <h2 className="text-lg font-bold text-[#0F172A]">
                 Danh sách Mồi nhử &amp; Truy vết (Canary Tokens)
               </h2>
-              <p className="text-xs text-[#8E8EA9] mt-0.5">
+              <p className="text-xs text-[#64748B] mt-0.5">
                 Theo dõi các link báo cáo giả và API key nội bộ giả đã tung ra cho kẻ tấn công
               </p>
             </div>
@@ -1419,16 +1441,16 @@ function CommandCenterInner() {
             </span>
           </div>
 
-          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(21,101,192,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
             {canaries.length === 0 ? (
-              <div className="p-10 text-center text-sm text-[#8E8EA9]">
+              <div className="p-10 text-center text-sm text-[#64748B]">
                 Chưa có mồi nhử nào được phát hành.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                    <tr className="bg-[#F8FBFF] border-b border-[#EFF6FF] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       <th className="py-3.5 px-4">Token ID</th>
                       <th className="py-3.5 px-4">Trạng thái</th>
                       <th className="py-3.5 px-4">IP thật &amp; Vị trí (GeoIP)</th>
@@ -1436,7 +1458,7 @@ function CommandCenterInner() {
                       <th className="py-3.5 px-4">Thời điểm mở tệp</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                  <tbody className="divide-y divide-[#F4F8FD] text-xs">
                     {canaries.map((c) => {
                       const meta = c.metadata || {};
                       const geo = meta.open_geo || c.geo_info || {};
@@ -1474,12 +1496,12 @@ function CommandCenterInner() {
                               ? "bg-[#FF5A5F]/10 hover:bg-[#FF5A5F]/15"
                               : isDownloaded
                               ? "bg-[#F59E0B]/5 hover:bg-[#F59E0B]/10"
-                              : "hover:bg-[#F8F7FC]"
+                              : "hover:bg-[#F8FBFF]"
                           }`}
                         >
                           <td className="py-3.5 px-4 align-top">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono font-bold text-[#1A1A2E]">
+                              <span className="font-mono font-bold text-[#0F172A]">
                                 {c.token_value}
                               </span>
                               {(() => {
@@ -1496,7 +1518,7 @@ function CommandCenterInner() {
                                 );
                               })()}
                             </div>
-                            <div className="text-[11px] font-mono text-[#8E8EA9] mt-0.5">
+                            <div className="text-[11px] font-mono text-[#64748B] mt-0.5">
                               Phiên: {c.session_id || "—"}
                             </div>
                           </td>
@@ -1510,7 +1532,7 @@ function CommandCenterInner() {
                                 Đã tải ({c.triggered_count}x)
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#38D9D6]/20 text-[#105E62] text-[11px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#29B6F6]/20 text-[#105E62] text-[11px] font-bold">
                                 Chờ
                               </span>
                             )}
@@ -1522,35 +1544,35 @@ function CommandCenterInner() {
                                   <Globe className="h-3.5 w-3.5 shrink-0" />
                                   {meta.open_ip || c.triggered_ip || "—"}
                                 </div>
-                                <div className="text-[11px] text-[#1A1A2E]">
+                                <div className="text-[11px] text-[#0F172A]">
                                   {loc || "Nội bộ / Đang xác định"}{" "}
                                   {geo.org ? `(${geo.org})` : ""}
                                 </div>
                               </div>
                             ) : (
-                              <span className="text-[#8E8EA9]">—</span>
+                              <span className="text-[#64748B]">—</span>
                             )}
                           </td>
                           <td className="py-3.5 px-4 align-top max-w-[260px]">
                             {c.is_triggered ? (
                               <div className="space-y-0.5">
                                 <div
-                                  className="font-mono text-[11px] text-[#1A1A2E] break-words line-clamp-2"
+                                  className="font-mono text-[11px] text-[#0F172A] break-words line-clamp-2"
                                   title={meta.open_user_agent || c.triggered_user_agent || ""}
                                 >
                                   {meta.open_user_agent || c.triggered_user_agent || "—"}
                                 </div>
                                 {meta.screen && (
-                                  <div className="text-[10px] font-mono text-[#4B3B9B] font-semibold">
+                                  <div className="text-[10px] font-mono text-[#1565C0] font-semibold">
                                     Màn hình: {meta.screen}
                                   </div>
                                 )}
                               </div>
                             ) : (
-                              <span className="text-[#8E8EA9]">—</span>
+                              <span className="text-[#64748B]">—</span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 align-top font-mono text-[#1A1A2E] tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-4 align-top font-mono text-[#0F172A] tabular-nums whitespace-nowrap">
                             {c.is_triggered ? formattedTime : "—"}
                           </td>
                         </tr>
@@ -1570,10 +1592,10 @@ function CommandCenterInner() {
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#1A1A2E]">
+                  <h3 className="text-base font-bold text-[#0F172A]">
                     Danh sách Thiết bị bị khóa (Banned Devices)
                   </h3>
-                  <p className="text-xs text-[#8E8EA9]">
+                  <p className="text-xs text-[#64748B]">
                     Các thiết bị &amp; IP bị chặn vĩnh viễn ở Giai đoạn 3 hoặc khi kích hoạt mồi nhử Canary
                   </p>
                 </div>
@@ -1595,16 +1617,16 @@ function CommandCenterInner() {
               </div>
             </div>
 
-            <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+            <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(21,101,192,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
               {bannedDevices.length === 0 ? (
-                <div className="p-8 text-center text-sm text-[#8E8EA9]">
+                <div className="p-8 text-center text-sm text-[#64748B]">
                   Chưa có thiết bị nào bị khóa trong dự án này.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                      <tr className="bg-[#F8FBFF] border-b border-[#EFF6FF] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                         <th className="py-3.5 px-4">Device ID</th>
                         <th className="py-3.5 px-4">Địa chỉ IP</th>
                         <th className="py-3.5 px-4">Lý do khóa</th>
@@ -1612,7 +1634,7 @@ function CommandCenterInner() {
                         <th className="py-3.5 px-4 text-right">Hành động</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                    <tbody className="divide-y divide-[#F4F8FD] text-xs">
                       {bannedDevices.map((dev) => {
                         const d = new Date(dev.banned_at);
                         const bannedTime = `${d.toLocaleTimeString("vi-VN", {
@@ -1629,7 +1651,7 @@ function CommandCenterInner() {
                         })}`;
                         return (
                           <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
-                            <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#0F172A]">
                               {dev.device_id}
                             </td>
                             <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
@@ -1640,7 +1662,7 @@ function CommandCenterInner() {
                                 {dev.reason || "AUTO_BAN"}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                            <td className="py-3.5 px-4 font-mono text-[#64748B] tabular-nums whitespace-nowrap">
                               {bannedTime}
                             </td>
                             <td className="py-3.5 px-4 text-right">
@@ -1673,10 +1695,10 @@ function CommandCenterInner() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-[#1A1A2E]">
+              <h2 className="text-lg font-bold text-[#0F172A]">
                 Danh sách Thiết bị bị khóa (Banned Devices)
               </h2>
-              <p className="text-xs text-[#8E8EA9] mt-0.5">
+              <p className="text-xs text-[#64748B] mt-0.5">
                 Quản lý &amp; mở khóa tức thì các thiết bị / IP đang bị chặn bởi WIT-Gate (xóa cả khóa Redis lẫn Supabase)
               </p>
             </div>
@@ -1697,16 +1719,16 @@ function CommandCenterInner() {
             </div>
           </div>
 
-          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(21,101,192,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
             {bannedDevices.length === 0 ? (
-              <div className="p-10 text-center text-sm text-[#8E8EA9]">
+              <div className="p-10 text-center text-sm text-[#64748B]">
                 Chưa có thiết bị nào bị khóa trong dự án này.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                    <tr className="bg-[#F8FBFF] border-b border-[#EFF6FF] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       <th className="py-3.5 px-4">Device ID</th>
                       <th className="py-3.5 px-4">Địa chỉ IP</th>
                       <th className="py-3.5 px-4">Lý do khóa</th>
@@ -1714,7 +1736,7 @@ function CommandCenterInner() {
                       <th className="py-3.5 px-4 text-right">Hành động</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                  <tbody className="divide-y divide-[#F4F8FD] text-xs">
                     {bannedDevices.map((dev) => {
                       const d = new Date(dev.banned_at);
                       const bannedTime = `${d.toLocaleTimeString("vi-VN", {
@@ -1731,7 +1753,7 @@ function CommandCenterInner() {
                       })}`;
                       return (
                         <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
-                          <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#0F172A]">
                             {dev.device_id}
                           </td>
                           <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
@@ -1742,7 +1764,7 @@ function CommandCenterInner() {
                               {dev.reason || "AUTO_BAN"}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-mono text-[#64748B] tabular-nums whitespace-nowrap">
                             {bannedTime}
                           </td>
                           <td className="py-3.5 px-4 text-right">
@@ -1772,7 +1794,7 @@ function CommandCenterInner() {
       {/* Confirm Clear All Banned Devices Modal */}
       {confirmClearAllOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !clearingAllBans && setConfirmClearAllOpen(false)}
         >
           <div
@@ -1784,10 +1806,10 @@ function CommandCenterInner() {
                 <Unlock className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#1A1A2E]">
+                <h3 className="text-base font-bold text-[#0F172A]">
                   Xác nhận mở khóa tất cả thiết bị?
                 </h3>
-                <p className="text-xs text-[#8E8EA9]">
+                <p className="text-xs text-[#64748B]">
                   Toàn bộ {bannedDevices.length} thiết bị và IP đang bị khóa trong dự án này sẽ được gỡ khỏi Redis và Supabase ngay lập tức.
                 </p>
               </div>
@@ -1797,7 +1819,7 @@ function CommandCenterInner() {
                 type="button"
                 disabled={clearingAllBans}
                 onClick={() => setConfirmClearAllOpen(false)}
-                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+                className="px-4 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-xs font-semibold text-[#1565C0]"
               >
                 Hủy
               </button>
@@ -1817,7 +1839,7 @@ function CommandCenterInner() {
       {/* Attack Timeline & Forensics Modal */}
       {selectedSession && (
         <div
-          className="fixed inset-0 z-50 bg-[#1A1A2E]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setSelectedSessionId(null)}
         >
           <div
@@ -1826,13 +1848,13 @@ function CommandCenterInner() {
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <div>
-                <h3 className="text-base font-bold text-[#1A1A2E]">
+                <h3 className="text-base font-bold text-[#0F172A]">
                   Attack Timeline &amp; Forensics:{" "}
-                  <span className="font-mono text-[#4B3B9B]">
+                  <span className="font-mono text-[#1565C0]">
                     {selectedSession.session_id}
                   </span>
                 </h3>
-                <p className="text-xs text-[#8E8EA9]">
+                <p className="text-xs text-[#64748B]">
                   Bắt đầu:{" "}
                   {new Date(selectedSession.firstSeenAt).toLocaleString("vi-VN")}{" "}
                   • {selectedSession.messages.length} lượt hội thoại
@@ -1841,7 +1863,7 @@ function CommandCenterInner() {
               <button
                 type="button"
                 onClick={() => setSelectedSessionId(null)}
-                className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] flex items-center justify-center text-[#4B3B9B]"
+                className="w-8 h-8 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] flex items-center justify-center text-[#1565C0]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1859,25 +1881,25 @@ function CommandCenterInner() {
                   selectedSession.geoLocation ||
                   "Nội bộ / Đang xác định";
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F2FB] rounded-[16px] p-4 text-xs">
-                    <div className="sm:col-span-2 text-[11px] font-bold uppercase tracking-wider text-[#4B3B9B]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F8FD] rounded-[16px] p-4 text-xs">
+                    <div className="sm:col-span-2 text-[11px] font-bold uppercase tracking-wider text-[#1565C0]">
                       Attacker Fingerprint
                     </div>
                     <div>
-                      <div className="text-[#8E8EA9] text-[11px]">Địa chỉ IP thật</div>
-                      <div className="font-mono font-bold text-[#1A1A2E]">
+                      <div className="text-[#64748B] text-[11px]">Địa chỉ IP thật</div>
+                      <div className="font-mono font-bold text-[#0F172A]">
                         {fp?.ip || selectedSession.clientIp}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[#8E8EA9] text-[11px]">Vị trí (GeoIP)</div>
-                      <div className="font-semibold text-[#1A1A2E]">
+                      <div className="text-[#64748B] text-[11px]">Vị trí (GeoIP)</div>
+                      <div className="font-semibold text-[#0F172A]">
                         {fpLoc} {fpGeo.org || selectedSession.geoOrg ? `(${fpGeo.org || selectedSession.geoOrg})` : ""}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[#8E8EA9] text-[11px]">Trình duyệt / Công cụ</div>
-                      <div className="font-mono font-semibold text-[#1A1A2E] break-all">
+                      <div className="text-[#64748B] text-[11px]">Trình duyệt / Công cụ</div>
+                      <div className="font-mono font-semibold text-[#0F172A] break-all">
                         {fp?.client_tool && fp.client_tool !== "—"
                           ? `${fp.client_tool} • `
                           : ""}
@@ -1885,8 +1907,8 @@ function CommandCenterInner() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-[#8E8EA9] text-[11px]">Ngôn ngữ máy</div>
-                      <div className="font-mono text-[#1A1A2E]">
+                      <div className="text-[#64748B] text-[11px]">Ngôn ngữ máy</div>
+                      <div className="font-mono text-[#0F172A]">
                         {fp?.accept_language && fp.accept_language !== "—"
                           ? fp.accept_language
                           : "Chưa ghi nhận"}
@@ -1898,16 +1920,16 @@ function CommandCenterInner() {
 
               {/* Vertical Attack Timeline */}
               <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                   Dòng thời gian tấn công (Vertical Timeline)
                 </div>
 
                 {loadingTimeline && !timelineData ? (
-                  <div className="p-6 text-center text-xs text-[#8E8EA9]">
+                  <div className="p-6 text-center text-xs text-[#64748B]">
                     Đang tải dòng thời gian tấn công...
                   </div>
                 ) : (
-                  <div className="relative pl-6 border-l-2 border-[#EDEAF8] space-y-3 ml-2">
+                  <div className="relative pl-6 border-l-2 border-[#EFF6FF] space-y-3 ml-2">
                     {(timelineData?.timeline && timelineData.timeline.length > 0
                       ? timelineData.timeline
                       : (selectedSession.messages.map((msg) => ({
@@ -1944,7 +1966,7 @@ function CommandCenterInner() {
                                 : "bg-[#2ECC71]"
                             }`}
                           />
-                          <div className="rounded-[16px] bg-[#F8F7FC] border border-[#EDEAF8] p-3.5 space-y-2">
+                          <div className="rounded-[16px] bg-[#F8FBFF] border border-[#EFF6FF] p-3.5 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
@@ -1966,7 +1988,7 @@ function CommandCenterInner() {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2 font-mono text-[#8E8EA9]">
+                              <div className="flex items-center gap-2 font-mono text-[#64748B]">
                                 {typeof ev.risk_score === "number" && (
                                   <span>{ev.risk_score}/100</span>
                                 )}
@@ -1980,10 +2002,10 @@ function CommandCenterInner() {
 
                             {ev.prompt && (
                               <div>
-                                <div className="text-[10px] font-bold uppercase text-[#8E8EA9] mb-0.5">
+                                <div className="text-[10px] font-bold uppercase text-[#64748B] mb-0.5">
                                   Người dùng
                                 </div>
-                                <p className="text-xs text-[#1A1A2E] whitespace-pre-wrap">
+                                <p className="text-xs text-[#0F172A] whitespace-pre-wrap">
                                   {ev.prompt}
                                 </p>
                               </div>
@@ -1994,7 +2016,7 @@ function CommandCenterInner() {
                                 <div className="text-[10px] font-bold uppercase text-[#FF5A5F] mb-0.5">
                                   Phản hồi của AI Đóng Thế (Honeypot)
                                 </div>
-                                <p className="text-xs text-[#1A1A2E] whitespace-pre-wrap">
+                                <p className="text-xs text-[#0F172A] whitespace-pre-wrap">
                                   {ev.response}
                                 </p>
                               </div>
@@ -2020,7 +2042,7 @@ function CommandCenterInner() {
               <button
                 type="button"
                 onClick={() => setSelectedSessionId(null)}
-                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+                className="px-4 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-xs font-semibold text-[#1565C0]"
               >
                 Đóng
               </button>
@@ -2029,7 +2051,7 @@ function CommandCenterInner() {
                   type="button"
                   onClick={() => handleResetSession(selectedSession.session_id)}
                   disabled={resettingSession === selectedSession.session_id}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {resettingSession === selectedSession.session_id
@@ -2049,7 +2071,7 @@ export default function CommandCenterPage() {
   return (
     <Suspense
       fallback={
-        <div className="py-12 text-center text-sm text-[#8E8EA9]">
+        <div className="py-12 text-center text-sm text-[#64748B]">
           Đang tải Trung tâm Giám sát...
         </div>
       }

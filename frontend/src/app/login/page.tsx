@@ -50,24 +50,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F2EFFA] via-[#FFFFFF] to-[#EDEAF8] flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-[28px] bg-white p-8 border border-white/90 shadow-[0_24px_60px_-15px_rgba(75,59,155,0.22)] space-y-6">
+    <div className="min-h-screen bg-gradient-to-br from-[#F4F8FD] via-[#FFFFFF] to-[#EFF6FF] flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-[28px] bg-white p-8 border border-white/90 shadow-[0_24px_60px_-15px_rgba(21,101,192,0.22)] space-y-6">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#4B3B9B] to-[#38D9D6] text-white flex items-center justify-center shadow-[0_12px_24px_-6px_rgba(75,59,155,0.45)]">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shadow-[0_12px_24px_-6px_rgba(21,101,192,0.45)]">
             <Shield className="h-7 w-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold text-[#1A1A2E] tracking-tight">
+            <h1 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
               WIT-Gate Portal
             </h1>
-            <p className="text-xs text-[#8E8EA9] mt-1">
+            <p className="text-xs text-[#64748B] mt-1">
               Nền tảng Bảo vệ AI Reverse Proxy &amp; Active Honeypot
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#F8F7FC] border border-[#EDEAF8] p-4 text-xs text-[#6B6B85] space-y-1.5">
-          <div className="font-bold text-[#1A1A2E] flex items-center gap-1.5">
+        <div className="rounded-2xl bg-[#F4F8FD] border border-[#EFF6FF] p-4 text-xs text-[#6B6B85] space-y-1.5">
+          <div className="font-bold text-[#0F172A] flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-[#2ECC71]" />
             Đăng nhập tài khoản Google để bắt đầu
           </div>
@@ -94,7 +94,7 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogleLogin}
           disabled={signingIn || loadingAuth}
-          className="w-full py-3.5 px-5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(75,59,155,0.5)] flex items-center justify-center gap-3 transition disabled:opacity-50"
+          className="w-full py-3.5 px-5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white font-semibold text-sm shadow-[0_12px_28px_-8px_rgba(21,101,192,0.5)] flex items-center justify-center gap-3 transition disabled:opacity-50"
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24">
             <path
@@ -105,11 +105,11 @@ export default function LoginPage() {
           {signingIn ? "Đang chuyển hướng tới Google..." : "Đăng nhập bằng Google"}
         </button>
 
-        <div className="pt-3 border-t border-[#F4F2FB] flex items-center justify-between text-xs">
-          <span className="text-[#8E8EA9]">Dành cho lập trình viên nền tảng</span>
+        <div className="pt-3 border-t border-[#F4F8FD] flex items-center justify-between text-xs">
+          <span className="text-[#64748B]">Dành cho lập trình viên nền tảng</span>
           <Link
             href="/admin"
-            className="inline-flex items-center gap-1.5 font-bold text-[#4B3B9B] hover:text-[#3D2F82]"
+            className="inline-flex items-center gap-1.5 font-bold text-[#1565C0] hover:text-[#0D47A1]"
           >
             <Lock className="h-3.5 w-3.5" />
             Trang Super Admin

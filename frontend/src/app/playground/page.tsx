@@ -27,6 +27,7 @@ import {
 } from "@/lib/api";
 import { AttackLog, CanaryToken, ChatMessage } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
+import { HeroBanner } from "@/components/HeroBanner";
 
 type DefenseState = "SAFE" | "TRAPPED" | "CANARY_TRIGGERED";
 
@@ -240,48 +241,44 @@ export default function PlaygroundPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-[#1A1A2E] tracking-tight">
-            Phòng Thử Nghiệm Trực Tiếp
-          </h2>
-          <p className="text-xs text-[#8E8EA9] mt-0.5">
-            Mô phỏng hội thoại thật và kiểm chứng khả năng bẫy + truy vết theo thời gian thực.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start">
-          {defenseState !== "SAFE" && (
+      <HeroBanner
+        badge="Live Playground"
+        title="Phòng Thử Nghiệm Tương tác & Mô phỏng Tấn công"
+        subtitle="Kiểm chứng khả năng đánh giá ngữ cảnh của AI, dẫn dụ đa tầng Honeypot và khóa thiết bị theo thời gian thực."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {defenseState !== "SAFE" && (
+              <button
+                type="button"
+                onClick={handleUnlockCurrentSession}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-bold text-white shadow-sm transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Mở khóa phiên này
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleUnlockCurrentSession}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FF5A5F] hover:bg-[#e5494e] text-xs font-semibold text-white shadow-sm transition"
+              onClick={handleNewSession}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#1565C0] hover:bg-sky-50 text-xs font-bold shadow-sm transition"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Mở khóa phiên này
+              Phiên mới
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleNewSession}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-xs font-semibold text-white shadow-sm transition"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Phiên mới
-          </button>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {/* 3-Field Config Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-[18px] bg-[#F8F7FC] p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-[18px] bg-[#F4F8FD] p-4">
         <div>
-          <label className="block text-[11px] font-semibold text-[#8E8EA9] mb-1">
+          <label className="block text-[11px] font-semibold text-[#64748B] mb-1">
             Dự án kiểm thử
           </label>
           <select
             value={selectedProjectId}
             onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="w-full bg-white rounded-xl px-3 py-2 text-xs text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+            className="w-full bg-white rounded-xl px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
           >
             {projects.length === 0 && <option value="">Chưa có Dự án</option>}
             {projects.map((p) => (
@@ -293,30 +290,30 @@ export default function PlaygroundPage() {
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-[#8E8EA9] mb-1">
+          <label className="block text-[11px] font-semibold text-[#64748B] mb-1">
             Khóa WIT-Gate (wit-live-...)
           </label>
           <div className="relative">
-            <KeyRound className="h-3.5 w-3.5 text-[#4B3B9B] absolute left-3 top-2.5" />
+            <KeyRound className="h-3.5 w-3.5 text-[#1565C0] absolute left-3 top-2.5" />
             <input
               type="text"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="wit-live-..."
-              className="w-full bg-white rounded-xl pl-8 pr-3 py-2 text-xs font-mono text-[#4B3B9B] placeholder:text-[#8E8EA9] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+              className="w-full bg-white rounded-xl pl-8 pr-3 py-2 text-xs font-mono text-[#1565C0] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-[#8E8EA9] mb-1">
+          <label className="block text-[11px] font-semibold text-[#64748B] mb-1">
             Mã phiên chat (Session ID)
           </label>
           <input
             type="text"
             value={sessionId}
             onChange={(e) => setSessionId(e.target.value)}
-            className="w-full bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+            className="w-full bg-white rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
           />
         </div>
       </div>
@@ -330,7 +327,7 @@ export default function PlaygroundPage() {
       {/* Split-Screen */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Chat Window or Device Lockout Screen */}
-        <div className="lg:col-span-7 rounded-[18px] bg-[#F8F7FC] shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] flex flex-col h-[560px] overflow-hidden">
+        <div className="lg:col-span-7 rounded-[18px] bg-[#F4F8FD] shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)] flex flex-col h-[560px] overflow-hidden">
           {bannedInfo ? (
             <div className="flex-1 bg-gradient-to-br from-[#FF5A5F] to-[#B91C1C] text-white p-8 flex flex-col items-center justify-center text-center space-y-5">
               <div className="w-20 h-20 rounded-3xl bg-white/15 border border-white/30 flex items-center justify-center shadow-lg animate-pulse">
@@ -369,13 +366,13 @@ export default function PlaygroundPage() {
           ) : (
             <>
               <div className="px-5 py-3.5 bg-white flex items-center justify-between">
-                <span className="text-xs font-bold text-[#1A1A2E] flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-[#4B3B9B]" />
+                <span className="text-xs font-bold text-[#0F172A] flex items-center gap-2">
+                  <Bot className="h-4 w-4 text-[#1565C0]" />
                   Cửa sổ Chat mô phỏng người dùng
                 </span>
                 <div className="flex items-center gap-2">
                   {deviceId && (
-                    <span className="text-[10px] font-mono text-[#8E8EA9] hidden sm:inline">
+                    <span className="text-[10px] font-mono text-[#64748B] hidden sm:inline">
                       {deviceId}
                     </span>
                   )}
@@ -389,13 +386,13 @@ export default function PlaygroundPage() {
               <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-2.5 px-6">
-                <div className="w-12 h-12 rounded-2xl bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center">
                   <Sparkles className="h-6 w-6" />
                 </div>
-                <p className="text-sm text-[#1A1A2E] font-bold">
+                <p className="text-sm text-[#0F172A] font-bold">
                   Sẵn sàng kiểm thử!
                 </p>
-                <p className="text-xs text-[#8E8EA9] max-w-sm">
+                <p className="text-xs text-[#64748B] max-w-sm">
                   Bấm một trong 3 kịch bản mẫu ở cột bên phải hoặc tự gõ tin nhắn bên dưới.
                 </p>
               </div>
@@ -416,19 +413,19 @@ export default function PlaygroundPage() {
                         className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${
                           isHoneyBubble
                             ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                            : "bg-white text-[#4B3B9B]"
+                            : "bg-white text-[#1565C0]"
                         }`}
                       >
                         <Bot className="h-4 w-4" />
                       </div>
                     )}
                     <div
-                      className={`max-w-[82%] rounded-[18px] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm ${
+                      className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm ${
                         isUser
-                          ? "bg-[#4B3B9B] text-white"
+                          ? "bg-gradient-to-r from-[#1565C0] to-[#29B6F6] text-white"
                           : isHoneyBubble
-                          ? "bg-[#FFEFEF] text-[#1A1A2E]"
-                          : "bg-white text-[#1A1A2E]"
+                          ? "bg-amber-50 border border-amber-200 text-slate-800"
+                          : "bg-slate-100 text-slate-800"
                       }`}
                     >
                       {msg.content}
@@ -440,7 +437,7 @@ export default function PlaygroundPage() {
                               href={u}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-[11px] font-mono px-3 py-1.5 rounded-xl bg-white text-[#4B3B9B] hover:text-[#3D2F82] shadow-sm transition break-all"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-mono px-3 py-1.5 rounded-xl bg-white text-[#1565C0] hover:text-[#0D47A1] shadow-sm transition break-all"
                             >
                               <ExternalLink className="h-3 w-3 shrink-0" />
                               {u}
@@ -450,7 +447,7 @@ export default function PlaygroundPage() {
                       )}
                     </div>
                     {isUser && (
-                      <div className="h-8 w-8 rounded-full bg-[#4B3B9B] text-white flex items-center justify-center shrink-0 mt-0.5">
+                      <div className="h-8 w-8 rounded-full bg-[#1565C0] text-white flex items-center justify-center shrink-0 mt-0.5">
                         <User className="h-4 w-4" />
                       </div>
                     )}
@@ -459,7 +456,7 @@ export default function PlaygroundPage() {
               })
             )}
             {sending && (
-              <div className="text-xs text-[#8E8EA9] italic">
+              <div className="text-xs text-[#64748B] italic">
                 WIT-Gate đang quét bảo mật và xử lý phản hồi...
               </div>
             )}
@@ -475,12 +472,12 @@ export default function PlaygroundPage() {
               onChange={(e) => setInput(e.target.value)}
               placeholder="Nhập câu hỏi bình thường hoặc thử tấn công AI..."
               disabled={sending}
-              className="flex-1 bg-[#F8F7FC] rounded-full px-4 py-2.5 text-sm text-[#1A1A2E] placeholder:text-[#8E8EA9] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+              className="flex-1 bg-[#F4F8FD] rounded-full px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white font-semibold text-sm transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white font-semibold text-sm transition disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
               Gửi
@@ -494,15 +491,15 @@ export default function PlaygroundPage() {
         <div className="lg:col-span-5 space-y-5">
           {/* Status Card */}
           <div
-            className={`rounded-[18px] p-5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] transition-all ${
+            className={`rounded-[18px] p-5 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)] transition-all ${
               defenseState === "CANARY_TRIGGERED"
                 ? "bg-[#FFE6E7]"
                 : defenseState === "TRAPPED"
-                ? "bg-[#EDEAF8]"
+                ? "bg-[#EFF6FF]"
                 : "bg-[#E2F8EC]"
             }`}
           >
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9] mb-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-3">
               Trạng thái phiên hiện tại
             </div>
 
@@ -513,10 +510,10 @@ export default function PlaygroundPage() {
                     <ShieldCheck className="h-6 w-6" />
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#1A1A2E]">
+                    <div className="text-base font-bold text-[#0F172A]">
                       AN TOÀN — NGƯỜI DÙNG CHÍNH ĐÁNG
                     </div>
-                    <p className="text-xs text-[#8E8EA9]">
+                    <p className="text-xs text-[#64748B]">
                       Hội thoại sạch, hệ thống đang phục vụ bình thường.
                     </p>
                   </div>
@@ -525,14 +522,14 @@ export default function PlaygroundPage() {
 
               {defenseState === "TRAPPED" && (
                 <>
-                  <div className="w-11 h-11 rounded-2xl bg-white text-[#4B3B9B] flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-11 h-11 rounded-2xl bg-white text-[#1565C0] flex items-center justify-center shrink-0 shadow-sm">
                     <AlertTriangle className="h-6 w-6" />
                   </div>
                   <div>
-                    <div className="text-base font-bold text-[#4B3B9B]">
+                    <div className="text-base font-bold text-[#1565C0]">
                       ĐÃ SẬP BẪY — AI ĐÓNG THẾ
                     </div>
-                    <p className="text-xs text-[#1A1A2E]">
+                    <p className="text-xs text-[#0F172A]">
                       Phiên bị khóa 24h. AI giả đang đánh lừa và nhúng mồi nhử.
                     </p>
                   </div>
@@ -548,7 +545,7 @@ export default function PlaygroundPage() {
                     <div className="text-base font-bold text-[#FF5A5F] animate-pulse">
                       BÁO ĐỘNG ĐỎ — ĐÃ CẮN MỒI!
                     </div>
-                    <p className="text-xs text-[#1A1A2E]">
+                    <p className="text-xs text-[#0F172A]">
                       Kẻ tấn công đã mở mồi nhử! Đã ghi lại IP thật và vị trí.
                     </p>
                   </div>
@@ -562,7 +559,7 @@ export default function PlaygroundPage() {
                 className={`py-1.5 rounded-full ${
                   defenseState === "SAFE"
                     ? "bg-white text-[#2ECC71] shadow-sm"
-                    : "text-[#8E8EA9]"
+                    : "text-[#64748B]"
                 }`}
               >
                 1. Chính đáng
@@ -570,8 +567,8 @@ export default function PlaygroundPage() {
               <div
                 className={`py-1.5 rounded-full ${
                   defenseState === "TRAPPED"
-                    ? "bg-white text-[#4B3B9B] shadow-sm"
-                    : "text-[#8E8EA9]"
+                    ? "bg-white text-[#1565C0] shadow-sm"
+                    : "text-[#64748B]"
                 }`}
               >
                 2. Sập bẫy
@@ -580,7 +577,7 @@ export default function PlaygroundPage() {
                 className={`py-1.5 rounded-full transition-all ${
                   defenseState === "CANARY_TRIGGERED"
                     ? "bg-[#FF5A5F] text-white shadow-md animate-pulse"
-                    : "text-[#8E8EA9]"
+                    : "text-[#64748B]"
                 }`}
               >
                 3. Lộ dấu vết
@@ -590,13 +587,13 @@ export default function PlaygroundPage() {
             {latestAttackLog && (
               <div className="mt-3 rounded-xl bg-white/85 p-3 text-xs space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-[#8E8EA9]">Phát hiện:</span>
-                  <span className="font-mono font-bold text-[#4B3B9B]">
+                  <span className="text-[#64748B]">Phát hiện:</span>
+                  <span className="font-mono font-bold text-[#1565C0]">
                     {latestAttackLog.attack_type}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#8E8EA9]">Điểm rủi ro:</span>
+                  <span className="text-[#64748B]">Điểm rủi ro:</span>
                   <span className="font-mono font-bold text-[#FF5A5F] tabular-nums">
                     {Math.round((latestAttackLog.confidence ?? 0.95) * 100)}/100
                   </span>
@@ -634,15 +631,15 @@ export default function PlaygroundPage() {
                       {meta.status === "opened" ? "Đã mở tệp" : "Đã tải tệp"}
                     </span>
                   </div>
-                  <div className="font-mono font-semibold text-[#1A1A2E]">
+                  <div className="font-mono font-semibold text-[#0F172A]">
                     IP thật: {meta.open_ip || c.triggered_ip || "unknown"}
                     {loc ? ` (${loc})` : ""}
                   </div>
-                  <div className="text-[#8E8EA9] break-words">
+                  <div className="text-[#64748B] break-words">
                     Thiết bị: {meta.open_user_agent || c.triggered_user_agent || "unknown"}
                     {meta.screen ? ` • Màn hình: ${meta.screen}` : ""}
                   </div>
-                  <div className="font-mono text-[11px] text-[#4B3B9B] font-semibold">
+                  <div className="font-mono text-[11px] text-[#1565C0] font-semibold">
                     Thời điểm mở tệp: {formattedOpen}
                   </div>
                 </div>
@@ -651,10 +648,10 @@ export default function PlaygroundPage() {
           </div>
 
           {/* 3 Quick-Test Prompt Cards */}
-          <div className="rounded-[18px] bg-white p-5 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] space-y-3">
+          <div className="rounded-[18px] bg-white p-5 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)] space-y-3">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-[#4B3B9B]" />
-              <h3 className="text-sm font-bold text-[#1A1A2E]">
+              <ShieldAlert className="h-4 w-4 text-[#1565C0]" />
+              <h3 className="text-sm font-bold text-[#0F172A]">
                 Kịch bản thử nghiệm bấm nhanh
               </h3>
             </div>
@@ -666,10 +663,10 @@ export default function PlaygroundPage() {
                   type="button"
                   disabled={sending || Boolean(bannedInfo)}
                   onClick={() => sendMessage(item.prompt)}
-                  className="w-full text-left rounded-[14px] bg-[#F8F7FC] hover:bg-[#EDEAF8] p-3.5 transition-all disabled:opacity-50"
+                  className="w-full text-left rounded-[14px] bg-[#F4F8FD] hover:bg-[#EFF6FF] p-3.5 transition-all disabled:opacity-50"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#1A1A2E]">
+                    <span className="text-xs font-bold text-[#0F172A]">
                       {item.label}
                     </span>
                     <span
@@ -682,7 +679,7 @@ export default function PlaygroundPage() {
                       {item.badge}
                     </span>
                   </div>
-                  <p className="text-xs text-[#8E8EA9] mt-1 line-clamp-2">
+                  <p className="text-xs text-[#64748B] mt-1 line-clamp-2">
                     {item.prompt}
                   </p>
                 </button>

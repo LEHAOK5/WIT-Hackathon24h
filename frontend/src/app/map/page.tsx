@@ -419,18 +419,18 @@ export default function AttackerMapPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#1A1A2E] tracking-tight flex items-center gap-2">
-            <Radar className="h-5 w-5 text-[#4B3B9B]" />
+          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight flex items-center gap-2">
+            <Radar className="h-5 w-5 text-[#1565C0]" />
             Bản đồ Quét Phiên Hội thoại &amp; Mức độ Nguy hiểm
           </h2>
-          <p className="text-xs text-[#8E8EA9] mt-1">
+          <p className="text-xs text-[#64748B] mt-1">
             Mọi phiên hội thoại đều thu thập đầy đủ IP thật, Vị trí GeoIP, Thiết bị &amp; Mồi nhử theo mức độ rủi ro.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-[0_6px_18px_-6px_rgba(75,59,155,0.18)] text-xs font-semibold text-[#1A1A2E] tabular-nums">
-            <RefreshCw className="h-3.5 w-3.5 text-[#38D9D6] animate-spin" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-[0_6px_18px_-6px_rgba(21,101,192,0.18)] text-xs font-semibold text-[#0F172A] tabular-nums">
+            <RefreshCw className="h-3.5 w-3.5 text-[#29B6F6] animate-spin" />
             Quét 2s{lastUpdated ? ` • ${lastUpdated}` : ""}
           </span>
 
@@ -444,7 +444,7 @@ export default function AttackerMapPage() {
                 setSelectedProjectId(val);
               }
             }}
-            className="bg-white rounded-xl px-3.5 py-2 text-xs font-semibold text-[#1A1A2E] shadow-[0_6px_18px_-6px_rgba(75,59,155,0.18)] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+            className="bg-white rounded-xl px-3.5 py-2 text-xs font-semibold text-[#0F172A] shadow-[0_6px_18px_-6px_rgba(21,101,192,0.18)] focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
           >
             <option value="all">Tất cả Dự án ({projects.length})</option>
             {projects.map((p) => (
@@ -463,8 +463,8 @@ export default function AttackerMapPage() {
           onClick={() => setDangerFilter("ALL")}
           className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition shadow-sm ${
             dangerFilter === "ALL"
-              ? "bg-[#4B3B9B] text-white"
-              : "bg-white text-[#1A1A2E] hover:bg-[#F4F2FB]"
+              ? "bg-[#1565C0] text-white"
+              : "bg-white text-[#0F172A] hover:bg-[#F4F8FD]"
           }`}
         >
           Tất cả phiên ({counts.CRITICAL + counts.WARNING + counts.SAFE})
@@ -508,11 +508,11 @@ export default function AttackerMapPage() {
       </div>
 
       {/* 3D Radar Map Card */}
-      <div className="rounded-[22px] bg-gradient-to-br from-[#1E1B4B] via-[#23235B] to-[#312E81] p-5 sm:p-6 text-white shadow-[0_20px_44px_-12px_rgba(30,27,75,0.45)] border border-white/10 relative overflow-hidden">
+      <div className="rounded-[22px] bg-gradient-to-br from-[#0F172A] via-[#1565C0] to-[#312E81] p-5 sm:p-6 text-white shadow-[0_20px_44px_-12px_rgba(30,27,75,0.45)] border border-white/10 relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4 relative z-10">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
-              <Crosshair className="h-4 w-4 text-[#38D9D6]" />
+              <Crosshair className="h-4 w-4 text-[#29B6F6]" />
             </span>
             <div>
               <div className="text-sm font-bold">
@@ -580,7 +580,7 @@ export default function AttackerMapPage() {
                 cx={cx}
                 cy={cy}
                 r="3.2"
-                fill="#38D9D6"
+                fill="#29B6F6"
                 fillOpacity="0.2"
               />
             ))}
@@ -619,14 +619,14 @@ export default function AttackerMapPage() {
                     cy={pt.y}
                     r={isSelected ? "11" : "8"}
                     fill="none"
-                    stroke={isSelected ? "#38D9D6" : markerColor}
+                    stroke={isSelected ? "#29B6F6" : markerColor}
                     strokeWidth="1.8"
                   />
                   <circle
                     cx={pt.x}
                     cy={pt.y}
                     r="5"
-                    fill={isSelected ? "#38D9D6" : markerColor}
+                    fill={isSelected ? "#29B6F6" : markerColor}
                   />
 
                   <rect
@@ -635,7 +635,7 @@ export default function AttackerMapPage() {
                     width={pillWidth}
                     height="22"
                     rx="11"
-                    fill={isSelected ? "#38D9D6" : "#1E1B4B"}
+                    fill={isSelected ? "#29B6F6" : "#0F172A"}
                     fillOpacity="0.92"
                     stroke={markerColor}
                     strokeOpacity="0.7"
@@ -667,7 +667,7 @@ export default function AttackerMapPage() {
                 <div className="font-bold text-white truncate">
                   {selectedSession.projectName}
                 </div>
-                <div className="font-mono text-[#38D9D6] truncate">
+                <div className="font-mono text-[#29B6F6] truncate">
                   {selectedSession.sessionId}
                 </div>
               </div>
@@ -691,7 +691,7 @@ export default function AttackerMapPage() {
                     .filter(Boolean)
                     .join(", ") || "Nội bộ / Đang xác định"}
                 </div>
-                <div className="font-mono text-[#38D9D6]">
+                <div className="font-mono text-[#29B6F6]">
                   Tọa độ: {selectedSession.geo.loc || "Chưa xác định"}
                 </div>
               </div>
@@ -714,7 +714,7 @@ export default function AttackerMapPage() {
             <button
               type="button"
               onClick={() => setConversationModalKey(selectedSession.key)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#38D9D6] hover:bg-[#2bc4c1] text-[#141236] font-bold text-xs shrink-0 shadow-md transition"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#29B6F6] hover:bg-[#2bc4c1] text-[#141236] font-bold text-xs shrink-0 shadow-md transition"
             >
               <MessageSquareText className="h-4 w-4" />
               Xem chi tiết cuộc hội thoại
@@ -725,22 +725,22 @@ export default function AttackerMapPage() {
 
       {/* Compact Project-Grouped Accordion Session Directory */}
       <div className="space-y-3">
-        <h3 className="text-sm font-bold text-[#1A1A2E] flex items-center gap-2">
-          <MapPin className="h-4 w-4 text-[#4B3B9B]" />
+        <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+          <MapPin className="h-4 w-4 text-[#1565C0]" />
           Danh sách Phiên Hội thoại Gom theo Dự án
         </h3>
 
         {loading ? (
-          <div className="rounded-[18px] bg-white p-8 text-center text-xs text-[#8E8EA9] shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)]">
+          <div className="rounded-[18px] bg-white p-8 text-center text-xs text-[#64748B] shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)]">
             Đang tổng hợp dữ liệu các phiên hội thoại...
           </div>
         ) : allSessionPoints.length === 0 ? (
-          <div className="rounded-[18px] bg-white p-10 text-center space-y-2 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)]">
-            <ShieldAlert className="h-8 w-8 text-[#4B3B9B]/50 mx-auto" />
-            <div className="text-sm font-bold text-[#1A1A2E]">
+          <div className="rounded-[18px] bg-white p-10 text-center space-y-2 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)]">
+            <ShieldAlert className="h-8 w-8 text-[#1565C0]/50 mx-auto" />
+            <div className="text-sm font-bold text-[#0F172A]">
               Chưa có phiên hội thoại nào phù hợp
             </div>
-            <p className="text-xs text-[#8E8EA9]">
+            <p className="text-xs text-[#64748B]">
               Hãy thử trò chuyện ở Phòng Thử Nghiệm hoặc đổi bộ lọc dự án / mức độ nguy hiểm.
             </p>
           </div>
@@ -783,7 +783,7 @@ export default function AttackerMapPage() {
               return (
                 <div
                   key={projGroup.projectId}
-                  className="rounded-[20px] bg-white border border-white/90 shadow-[0_14px_30px_-10px_rgba(75,59,155,0.16),0_4px_10px_-4px_rgba(26,26,46,0.05)] overflow-hidden"
+                  className="rounded-[20px] bg-white border border-white/90 shadow-[0_14px_30px_-10px_rgba(21,101,192,0.16),0_4px_10px_-4px_rgba(26,26,46,0.05)] overflow-hidden"
                 >
                   {/* Accordion Project Header */}
                   <button
@@ -794,17 +794,17 @@ export default function AttackerMapPage() {
                         [projGroup.projectId]: !isOpen,
                       }))
                     }
-                    className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#F8F7FC] hover:bg-[#F2EFFA] transition text-left"
+                    className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#F4F8FD] hover:bg-[#F4F8FD] transition text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#4B3B9B] text-white flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#1565C0] text-white flex items-center justify-center shrink-0">
                         <FolderKanban className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-[#1A1A2E] truncate">
+                        <div className="text-sm font-bold text-[#0F172A] truncate">
                           {projGroup.projectName}
                         </div>
-                        <div className="text-[11px] text-[#8E8EA9] tabular-nums">
+                        <div className="text-[11px] text-[#64748B] tabular-nums">
                           {projGroup.sessions.length} phiên hội thoại
                         </div>
                       </div>
@@ -826,7 +826,7 @@ export default function AttackerMapPage() {
                           {safeCount} Chính đáng
                         </span>
                       )}
-                      <span className="w-7 h-7 rounded-full bg-white text-[#4B3B9B] flex items-center justify-center shadow-sm">
+                      <span className="w-7 h-7 rounded-full bg-white text-[#1565C0] flex items-center justify-center shadow-sm">
                         {isOpen ? (
                           <ChevronDown className="h-4 w-4" />
                         ) : (
@@ -851,8 +851,8 @@ export default function AttackerMapPage() {
                             onClick={() => setSelectedSessionKey(pt.key)}
                             className={`px-5 py-3 cursor-pointer transition flex flex-col md:flex-row md:items-center justify-between gap-3 ${
                               isSelected
-                                ? "bg-[#EDEAF8]/70"
-                                : "hover:bg-[#F8F7FC]"
+                                ? "bg-[#EFF6FF]/70"
+                                : "hover:bg-[#F4F8FD]"
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -862,7 +862,7 @@ export default function AttackerMapPage() {
                               />
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-mono text-xs font-bold text-[#1A1A2E]">
+                                  <span className="font-mono text-xs font-bold text-[#0F172A]">
                                     {pt.sessionId}
                                   </span>
                                   <span
@@ -871,10 +871,10 @@ export default function AttackerMapPage() {
                                     {meta.label}
                                   </span>
                                 </div>
-                                <div className="text-[11px] text-[#8E8EA9] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono">
+                                <div className="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono">
                                   <span>IP: {pt.ip}</span>
                                   <span>Vị trí: {loc || "Nội bộ"}</span>
-                                  <span className="text-[#4B3B9B] font-semibold">
+                                  <span className="text-[#1565C0] font-semibold">
                                     Tọa độ: {pt.geo.loc || "—"}
                                   </span>
                                   <span className="truncate max-w-[200px]" title={pt.userAgent}>
@@ -896,7 +896,7 @@ export default function AttackerMapPage() {
                                 setSelectedSessionKey(pt.key);
                                 setConversationModalKey(pt.key);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition shrink-0 self-start md:self-auto"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-[11px] font-semibold transition shrink-0 self-start md:self-auto"
                             >
                               <MessageSquareText className="h-3.5 w-3.5" />
                               Xem hội thoại ({pt.logs.length})
@@ -915,17 +915,17 @@ export default function AttackerMapPage() {
 
       {/* Conversation Detail Modal */}
       {modalSession && (
-        <div className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-[24px] max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-[#1A1A2E] truncate">
+                <h3 className="text-base font-bold text-[#0F172A] truncate">
                   Chi tiết Cuộc hội thoại —{" "}
-                  <span className="text-[#4B3B9B]">
+                  <span className="text-[#1565C0]">
                     {modalSession.projectName}
                   </span>
                 </h3>
-                <p className="text-xs text-[#8E8EA9] font-mono mt-0.5">
+                <p className="text-xs text-[#64748B] font-mono mt-0.5">
                   Phiên: {modalSession.sessionId} •{" "}
                   {DANGER_META[modalSession.dangerLevel].label}
                 </p>
@@ -933,7 +933,7 @@ export default function AttackerMapPage() {
               <button
                 type="button"
                 onClick={() => setConversationModalKey(null)}
-                className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] flex items-center justify-center text-[#4B3B9B] shrink-0"
+                className="w-8 h-8 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] flex items-center justify-center text-[#1565C0] shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -950,35 +950,35 @@ export default function AttackerMapPage() {
                   .filter(Boolean)
                   .join(", ");
                 return (
-                  <div className="rounded-2xl bg-[#F4F2FB] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-2xl bg-[#F4F8FD] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <div>
-                      <span className="text-[#8E8EA9]">Địa chỉ IP thật: </span>
-                      <span className="font-mono font-bold text-[#1A1A2E]">
+                      <span className="text-[#64748B]">Địa chỉ IP thật: </span>
+                      <span className="font-mono font-bold text-[#0F172A]">
                         {modalSession.ip}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[#8E8EA9]">Vị trí: </span>
-                      <span className="font-semibold text-[#1A1A2E]">
+                      <span className="text-[#64748B]">Vị trí: </span>
+                      <span className="font-semibold text-[#0F172A]">
                         {loc || "Nội bộ / Đang xác định"}{" "}
                         {modalSession.geo.org ? `(${modalSession.geo.org})` : ""}
                       </span>
                     </div>
                     <div className="sm:col-span-2">
-                      <span className="text-[#8E8EA9]">Tọa độ (Lat, Lon): </span>
-                      <span className="font-mono font-bold text-[#4B3B9B]">
+                      <span className="text-[#64748B]">Tọa độ (Lat, Lon): </span>
+                      <span className="font-mono font-bold text-[#1565C0]">
                         {modalSession.geo.loc || "Chưa xác định"}
                       </span>
                     </div>
                     <div className="sm:col-span-2 truncate">
-                      <span className="text-[#8E8EA9]">Thiết bị: </span>
-                      <span className="font-mono text-[#1A1A2E]">
+                      <span className="text-[#64748B]">Thiết bị: </span>
+                      <span className="font-mono text-[#0F172A]">
                         {modalSession.userAgent}
                       </span>
                     </div>
                     <div className="sm:col-span-2">
-                      <span className="text-[#8E8EA9]">Mồi nhử: </span>
-                      <span className="font-mono font-bold text-[#4B3B9B]">
+                      <span className="text-[#64748B]">Mồi nhử: </span>
+                      <span className="font-mono font-bold text-[#1565C0]">
                         {modalSession.canaryValues.length > 0
                           ? modalSession.canaryValues.join(", ")
                           : "Không (Phiên người dùng chính đáng)"}
@@ -989,7 +989,7 @@ export default function AttackerMapPage() {
               })()}
 
               {modalSession.logs.length === 0 ? (
-                <div className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-xs text-[#8E8EA9]">
+                <div className="rounded-2xl bg-[#F4F8FD] p-6 text-center text-xs text-[#64748B]">
                   Chưa có tin nhắn nào được ghi nhận cho phiên này.
                 </div>
               ) : (
@@ -1000,7 +1000,7 @@ export default function AttackerMapPage() {
                   return (
                     <div key={entry.id} className="space-y-2">
                       <div className="flex justify-end">
-                        <div className="max-w-[85%] rounded-[18px] bg-[#4B3B9B] text-white px-4 py-2.5 text-xs leading-relaxed">
+                        <div className="max-w-[85%] rounded-[18px] bg-[#1565C0] text-white px-4 py-2.5 text-xs leading-relaxed">
                           <div className="text-[10px] text-white/70 mb-0.5 font-mono">
                             {new Date(entry.created_at).toLocaleTimeString(
                               "vi-VN"
@@ -1012,7 +1012,7 @@ export default function AttackerMapPage() {
 
                       {entry.honeypot_response && (
                         <div className="flex justify-start">
-                          <div className="max-w-[85%] rounded-[18px] bg-[#FFEFEF] text-[#1A1A2E] px-4 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
+                          <div className="max-w-[85%] rounded-[18px] bg-[#FFEFEF] text-[#0F172A] px-4 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
                             <div className="text-[10px] font-bold text-[#FF5A5F] mb-1">
                               AI Đóng Thế (Honeypot)
                             </div>
@@ -1036,7 +1036,7 @@ export default function AttackerMapPage() {
               <button
                 type="button"
                 onClick={() => setConversationModalKey(null)}
-                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+                className="px-4 py-2 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-xs font-semibold text-[#1565C0]"
               >
                 Đóng
               </button>
@@ -1050,7 +1050,7 @@ export default function AttackerMapPage() {
                     )
                   }
                   disabled={resettingSession === modalSession.sessionId}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {resettingSession === modalSession.sessionId

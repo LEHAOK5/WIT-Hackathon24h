@@ -224,13 +224,13 @@ export function NotificationCenter() {
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
-          className={`relative w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(75,59,155,0.16)] transition hover:scale-105 ${
-            isOpen ? "ring-2 ring-[#4B3B9B]" : ""
+          className={`relative w-10 h-10 rounded-xl bg-white border border-blue-100 flex items-center justify-center shadow-[0_6px_24px_rgba(21,101,192,0.07)] transition hover:border-blue-300 ${
+            isOpen ? "ring-2 ring-[#1565C0]" : ""
           }`}
           aria-label="Cảnh báo bảo mật"
         >
           <Bell
-            className={`h-4 w-4 text-[#4B3B9B] ${
+            className={`h-4 w-4 text-[#1565C0] ${
               hasUnreadCritical ? "animate-pulse" : ""
             }`}
           />
@@ -247,14 +247,14 @@ export function NotificationCenter() {
 
         {/* Dropdown Drawer */}
         {isOpen && (
-          <div className="absolute right-0 top-12 w-80 sm:w-[420px] rounded-[24px] bg-white shadow-[0_20px_50px_-12px_rgba(75,59,155,0.28)] z-50 overflow-hidden text-[#1A1A2E]">
-            <div className="px-5 py-3.5 flex items-center justify-between bg-[#F8F7FC]">
+          <div className="absolute right-0 top-12 w-80 sm:w-[420px] rounded-2xl bg-white border border-blue-100 shadow-[0_20px_50px_-12px_rgba(21,101,192,0.22)] z-50 overflow-hidden text-[#0F172A]">
+            <div className="px-5 py-3.5 flex items-center justify-between bg-[#F4F8FD] border-b border-blue-100">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#1A1A2E]">
+                <span className="text-sm font-bold text-[#0F172A]">
                   Cảnh báo bảo mật
                 </span>
                 {unreadCount > 0 && (
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] tabular-nums">
+                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
                     {unreadCount} mới
                   </span>
                 )}
@@ -263,7 +263,7 @@ export function NotificationCenter() {
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1 text-[11px] text-[#4B3B9B] hover:text-[#3D2F82] font-semibold"
+                className="inline-flex items-center gap-1 text-[11px] text-[#1565C0] hover:text-blue-800 font-semibold"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 Đánh dấu đã đọc tất cả
@@ -271,14 +271,14 @@ export function NotificationCenter() {
             </div>
 
             {desktopPerm === "default" && (
-              <div className="px-4 py-2.5 bg-[#EDEAF8] flex items-center justify-between text-xs">
-                <span className="text-[#4B3B9B] font-medium">
+              <div className="px-4 py-2.5 bg-sky-50 border-b border-blue-100 flex items-center justify-between text-xs">
+                <span className="text-[#1565C0] font-medium">
                   Bật thông báo trên màn hình Desktop?
                 </span>
                 <button
                   type="button"
                   onClick={requestDesktopPermission}
-                  className="px-2.5 py-1 rounded-full bg-[#4B3B9B] text-white hover:bg-[#3D2F82] font-semibold text-[11px] transition"
+                  className="px-2.5 py-1 rounded-full bg-[#1565C0] text-white hover:bg-blue-800 font-semibold text-[11px] transition"
                 >
                   Cho phép
                 </button>
