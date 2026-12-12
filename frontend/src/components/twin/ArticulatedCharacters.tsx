@@ -10,10 +10,10 @@ interface CharactersProps {
   simState: CharacterSimState;
 }
 
-const POS_GATE_ENTRANCE = new THREE.Vector3(0, 0, 7.6);
-const POS_SCAN_POINT = new THREE.Vector3(0, 0, 3.6);
-const POS_UPSTREAM_CHAT = new THREE.Vector3(-5.8, 0, -3.2);
-const POS_HONEYPOT_TRAP = new THREE.Vector3(7.4, 0, -3.8);
+const POS_GATE_ENTRANCE = new THREE.Vector3(0, 0, 8.2);
+const POS_SCAN_POINT = new THREE.Vector3(0, 0, 4.4);
+const POS_UPSTREAM_CHAT = new THREE.Vector3(-4.2, 0, -1.5);
+const POS_HONEYPOT_TRAP = new THREE.Vector3(5.2, 0, -3.4);
 
 export function ArticulatedCharacters({ simState }: CharactersProps) {
   return (
@@ -81,7 +81,7 @@ function GuardianBot({ simState }: CharactersProps) {
   });
 
   return (
-    <group ref={groupRef} position={[0, 0, 2.2]}>
+    <group ref={groupRef} position={[0, 0, 2.8]}>
       {/* Ground Halo */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <ringGeometry args={[0.55, 0.72, 32]} />
@@ -218,7 +218,7 @@ function UpstreamBot({ simState }: CharactersProps) {
   return (
     <group
       ref={groupRef}
-      position={[-7.5, 0, -3.2]}
+      position={[-5.8, 0, -2.2]}
       rotation={[0, Math.PI / 4, 0]}
     >
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
@@ -289,7 +289,7 @@ function DecoyBot({ simState }: CharactersProps) {
   return (
     <group
       ref={groupRef}
-      position={[8.2, 0, -5.2]}
+      position={[6.2, 0, -2.6]}
       rotation={[0, -Math.PI / 4, 0]}
     >
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
@@ -385,11 +385,11 @@ function HackerCharacter({ simState }: CharactersProps) {
     g.position.copy(posRef.current);
 
     if (simState.phase === "trapped_honeypot") {
-      // Face Decoy Bot at [8.2, 0, -5.2]
-      g.rotation.y = Math.atan2(8.2 - g.position.x, -5.2 - g.position.z);
+      // Face Decoy Bot at [6.2, 0, -2.6]
+      g.rotation.y = Math.atan2(6.2 - g.position.x, -2.6 - g.position.z);
     } else {
-      // Face Guardian Bot at [0, 0, 2.2]
-      g.rotation.y = Math.atan2(0 - g.position.x, 2.2 - g.position.z);
+      // Face Guardian Bot at [0, 0, 2.8]
+      g.rotation.y = Math.atan2(0 - g.position.x, 2.8 - g.position.z);
     }
 
     // Leg swing while walking
@@ -555,10 +555,10 @@ function LegitUserCharacter({ simState }: CharactersProps) {
     g.position.copy(posRef.current);
 
     if (simState.phase === "chatting_safe") {
-      // Face Upstream Bot at [-7.5, 0, -3.2]
-      g.rotation.y = Math.atan2(-7.5 - g.position.x, -3.2 - g.position.z);
+      // Face Upstream Bot at [-5.8, 0, -2.2]
+      g.rotation.y = Math.atan2(-5.8 - g.position.x, -2.2 - g.position.z);
     } else {
-      g.rotation.y = Math.atan2(0 - g.position.x, 2.2 - g.position.z);
+      g.rotation.y = Math.atan2(0 - g.position.x, 2.8 - g.position.z);
     }
 
     if (leftLegRef.current && rightLegRef.current) {

@@ -21,6 +21,7 @@ import {
   TwinNodeId,
   useDigitalTwin,
 } from "@/components/twin/DigitalTwinContext";
+import { LiveSessionFeedHud } from "@/components/twin/LiveSessionFeedHud";
 
 interface CommandCenterHudProps {
   totalEvents: number;
@@ -229,10 +230,15 @@ export function CommandCenterHud({
         </div>
       </div>
 
-      {/* BOTTOM ROW: 5-Step Defense Pipeline (Left) + 4 Quick Action Tabs (Right) */}
+      {/* BOTTOM ROW: Live Feed + 5-Step Defense Pipeline (Left) + 4 Quick Action Tabs (Right) */}
       <div className="flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-3">
-        {/* Bottom-Left: 5-Step Defense Pipeline + Live Simulation Controls */}
-        <div className="pointer-events-auto rounded-2xl bg-white/85 backdrop-blur-xl border border-white/90 shadow-[0_14px_36px_rgba(15,23,42,0.1)] p-3.5 sm:p-4 space-y-3 max-w-2xl">
+        <div className="flex flex-col gap-2.5 max-w-2xl">
+          <div className="hidden md:block">
+            <LiveSessionFeedHud compact />
+          </div>
+
+          {/* Bottom-Left: 5-Step Defense Pipeline + Live Simulation Controls */}
+          <div className="pointer-events-auto rounded-2xl bg-white/85 backdrop-blur-xl border border-white/90 shadow-[0_14px_36px_rgba(15,23,42,0.1)] p-3.5 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#2563EB]" />
@@ -298,6 +304,7 @@ export function CommandCenterHud({
               );
             })}
           </div>
+        </div>
         </div>
 
         {/* Bottom-Right: 4 Quick Action Tabs */}

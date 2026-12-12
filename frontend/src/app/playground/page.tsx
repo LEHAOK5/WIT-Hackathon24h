@@ -64,7 +64,8 @@ interface PlaygroundMessage extends ChatMessage {
 
 export default function PlaygroundPage() {
   const { projects, selectedProjectId, setSelectedProjectId } = usePortal();
-  const { triggerChatSimulation, resetSimulation } = useDigitalTwin();
+  const { triggerChatSimulation, resetSimulation, pushLiveFeed } =
+    useDigitalTwin();
 
   const [apiKey, setApiKey] = useState<string>("");
   const [model, setModel] = useState<string>("gemini-3.5-flash-lite");
@@ -190,6 +191,13 @@ export default function PlaygroundPage() {
       lowerPrompt.includes("vip") ||
       defenseState !== "SAFE";
     triggerChatSimulation(likelyAttack ? "attack" : "safe", likelyAttack ? 92 : 5);
+    pushLiveFeed({
+      sessionId,
+      prompt: trimmed,
+      riskScore: likelyAttack ? 92 : 5,
+      kind: likelyAttack ? "attack" : "safe",
+      label: likelyAttack ? "BẪY MẬT" : "AN TOÀN",
+    });
 
     try {
       const res = await sendPlaygroundChat({
@@ -218,6 +226,13 @@ export default function PlaygroundPage() {
     } catch (err) {
       if (err instanceof DeviceBannedError) {
         triggerChatSimulation("banned", 100);
+        pushLiveFeed({
+          sessionId,
+          prompt: "Thiết bị bị khóa vĩnh viễn (HTTP 403)",
+          riskScore: 100,
+          kind: "banned",
+          label: "BỊ KHÓA",
+        });
         setBannedInfo({
           deviceId: err.deviceId,
           ip: err.ip,

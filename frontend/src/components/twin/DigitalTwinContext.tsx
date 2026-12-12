@@ -114,6 +114,16 @@ export interface CameraCommand {
   nonce: number;
 }
 
+export interface LiveFeedEntry {
+  id: string;
+  sessionId: string;
+  prompt: string;
+  time: string;
+  riskScore: number;
+  kind: "safe" | "attack" | "canary" | "banned";
+  label: string;
+}
+
 export interface CharacterSimState {
   phase: CharacterSimPhase;
   actor: CharacterActor;
@@ -130,6 +140,9 @@ interface DigitalTwinContextValue {
   cameraCmd: CameraCommand | null;
   sendCameraCommand: (type: CameraCommand["type"]) => void;
   simState: CharacterSimState;
+  liveFeed: LiveFeedEntry[];
+  pushLiveFeed: (entry: Omit<LiveFeedEntry, "id" | "time">) => void;
+  syncExternalLogsToFeed: (entries: LiveFeedEntry[]) => void;
   triggerChatSimulation: (
     kind: "safe" | "attack" | "canary" | "banned",
     riskScore?: number
@@ -148,7 +161,37 @@ export function DigitalTwinProvider({
 }) {
   const [selectedNode, setSelectedNode] = useState<TwinNodeId>("proxy");
   const [cameraCmd, setCameraCmd] = useState<CameraCommand | null>(null);
+  const [liveFeed, setLiveFeed] = useState<LiveFeedEntry[]>([]);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const pushLiveFeed = useCallback(
+    (entry: Omit<LiveFeedEntry, "id" | "time">) => {
+      const now = new Date().toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      setLiveFeed((prev) =>
+        [
+          {
+            ...entry,
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            time: now,
+          },
+          ...prev,
+        ].slice(0, 6)
+      );
+    },
+    []
+  );
+
+  const syncExternalLogsToFeed = useCallback((entries: LiveFeedEntry[]) => {
+    setLiveFeed((prev) => {
+      const seen = new Set(prev.map((e) => e.id));
+      const merged = [...entries.filter((e) => !seen.has(e.id)), ...prev];
+      return merged.slice(0, 6);
+    });
+  }, []);
 
   const [simState, setSimState] = useState<CharacterSimState>({
     phase: "idle",
@@ -361,6 +404,9 @@ export function DigitalTwinProvider({
         cameraCmd,
         sendCameraCommand,
         simState,
+        liveFeed,
+        pushLiveFeed,
+        syncExternalLogsToFeed,
         triggerChatSimulation,
         resetSimulation,
       }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -23,8 +23,12 @@ import { NotificationCenter } from "@/components/NotificationCenter";
 import { usePortal } from "@/components/PortalContext";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { DigitalTwinCanvas } from "@/components/twin/DigitalTwinCanvas";
-import { useDigitalTwin } from "@/components/twin/DigitalTwinContext";
-import { API_BASE_URL } from "@/lib/api";
+import {
+  LiveFeedEntry,
+  useDigitalTwin,
+} from "@/components/twin/DigitalTwinContext";
+import { LiveSessionFeedHud } from "@/components/twin/LiveSessionFeedHud";
+import { API_BASE_URL, fetchProjectLogs } from "@/lib/api";
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -49,8 +53,79 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     signOut,
   } = usePortal();
 
-  const { simState } = useDigitalTwin();
+  const {
+    simState,
+    syncExternalLogsToFeed,
+    triggerChatSimulation,
+  } = useDigitalTwin();
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
+  const seenLogIdsRef = useRef<Set<string>>(new Set());
+  const initialSyncedRef = useRef<string>("");
+
+  useEffect(() => {
+    if (isStandaloneRoute || !selectedProjectId || !currentUser) return;
+    let cancelled = false;
+
+    const pollLogs = async () => {
+      try {
+        const logs = await fetchProjectLogs(selectedProjectId, 8);
+        if (cancelled || !logs.length) return;
+
+        const mapped: LiveFeedEntry[] = logs.map((l) => {
+          const isTrapped =
+            Boolean(l.honeypot_response) || l.detection_source !== "none";
+          const risk = Math.round(
+            (l.confidence ?? (isTrapped ? 0.92 : 0.05)) * 100
+          );
+          return {
+            id: l.id,
+            sessionId: l.session_id,
+            prompt: l.user_prompt || "(Không có nội dung)",
+            time: new Date(l.created_at).toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            }),
+            riskScore: risk,
+            kind: isTrapped ? "attack" : "safe",
+            label: isTrapped ? "BẪY MẬT" : "AN TOÀN",
+          };
+        });
+
+        syncExternalLogsToFeed(mapped);
+
+        const newest = mapped[0];
+        if (initialSyncedRef.current !== selectedProjectId) {
+          initialSyncedRef.current = selectedProjectId;
+          mapped.forEach((m) => seenLogIdsRef.current.add(m.id));
+          if (newest) {
+            triggerChatSimulation(newest.kind, newest.riskScore);
+          }
+          return;
+        }
+
+        if (newest && !seenLogIdsRef.current.has(newest.id)) {
+          seenLogIdsRef.current.add(newest.id);
+          triggerChatSimulation(newest.kind, newest.riskScore);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+
+    pollLogs();
+    const timer = setInterval(pollLogs, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [
+    isStandaloneRoute,
+    selectedProjectId,
+    currentUser,
+    syncExternalLogsToFeed,
+    triggerChatSimulation,
+  ]);
 
   useEffect(() => {
     if (isStandaloneRoute) return;
@@ -334,8 +409,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               /* Command Center: Floating HUD overlays directly over 3D scene */
               <div className="w-full h-full">{children}</div>
             ) : isPlayground ? (
-              /* Playground: Right-side 40% sliding glass panel leaving 60% left open for 3D characters */
-              <div className="w-full h-full flex justify-end">
+              /* Playground: 60% left 3D stage + corner Live Feed | 40% right sliding glass panel */
+              <div className="w-full h-full flex items-end justify-between gap-4">
+                <div className="hidden lg:block pb-1">
+                  <LiveSessionFeedHud compact />
+                </div>
                 <div className="pointer-events-auto w-full lg:w-[42%] xl:w-[40%] h-full overflow-y-auto rounded-2xl bg-white/88 backdrop-blur-xl border border-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.14)] p-4 sm:p-5">
                   {children}
                 </div>
