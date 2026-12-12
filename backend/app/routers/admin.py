@@ -158,3 +158,76 @@ async def reset_trapped_session(project_id: str, session_id: str) -> dict[str, A
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to clear session trap in Redis.",
         ) from exc
+
+
+@router.get("/notifications")
+async def list_notifications(limit: int = 30) -> dict[str, Any]:
+    """Fetch the latest in-app notifications and total unread count."""
+    try:
+        supabase = get_supabase_client()
+        safe_limit = max(1, min(limit, 100))
+        items_res = (
+            supabase.table("notifications")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(safe_limit)
+            .execute()
+        )
+        unread_res = (
+            supabase.table("notifications")
+            .select("id", count="exact")
+            .eq("is_read", False)
+            .execute()
+        )
+        unread_count = (
+            unread_res.count
+            if unread_res.count is not None
+            else len(unread_res.data or [])
+        )
+        return {
+            "notifications": items_res.data or [],
+            "unread_count": unread_count,
+        }
+    except Exception as exc:
+        logger.error("Failed to fetch notifications: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch notifications.",
+        ) from exc
+
+
+@router.patch("/notifications/read-all")
+async def mark_all_notifications_read() -> dict[str, Any]:
+    """Mark all unread notifications as read."""
+    try:
+        supabase = get_supabase_client()
+        supabase.table("notifications").update({"is_read": True}).eq(
+            "is_read", False
+        ).execute()
+        return {"status": "ok"}
+    except Exception as exc:
+        logger.error("Failed to mark all notifications read: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to mark all notifications read.",
+        ) from exc
+
+
+@router.patch("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str) -> dict[str, Any]:
+    """Mark a single notification as read."""
+    try:
+        supabase = get_supabase_client()
+        result = (
+            supabase.table("notifications")
+            .update({"is_read": True})
+            .eq("id", notification_id)
+            .execute()
+        )
+        return {"status": "ok", "notification": result.data[0] if result.data else None}
+    except Exception as exc:
+        logger.error("Failed to mark notification %s read: %s", notification_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to mark notification as read.",
+        ) from exc

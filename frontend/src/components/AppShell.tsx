@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Terminal,
 } from "lucide-react";
+import { NotificationCenter } from "@/components/NotificationCenter";
 
 const NAV_ITEMS = [
   {
@@ -54,9 +55,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex lg:hidden items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Proxy Active
+          <div className="flex lg:hidden items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              Active
+            </div>
+            <NotificationCenter />
           </div>
         </div>
 
@@ -139,6 +143,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
               CANARY TRIGGERED
             </span>
+            <div className="pl-2 border-l border-slate-800">
+              <NotificationCenter />
+            </div>
           </div>
         </header>
 

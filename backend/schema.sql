@@ -85,3 +85,23 @@ CREATE INDEX IF NOT EXISTS idx_canary_tokens_token_value
 
 CREATE INDEX IF NOT EXISTS idx_canary_tokens_session_id
     ON canary_tokens (project_id, session_id);
+
+-- ============================================================================
+-- 4. notifications: In-App Notification Center alerts (WARNING / CRITICAL)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+    severity TEXT NOT NULL DEFAULT 'WARNING',
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_created_at
+    ON notifications (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_is_read
+    ON notifications (is_read, created_at DESC);

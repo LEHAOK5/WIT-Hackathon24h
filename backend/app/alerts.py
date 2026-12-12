@@ -1,77 +1,109 @@
-"""Asynchronous Telegram alerting for attack & canary events."""
+"""In-App Notification Center alerting persisted in Supabase."""
 
-import html
 import logging
-import httpx
+from typing import Any
 
-from app.config import get_settings
+from app.database import get_supabase_client
 
 logger = logging.getLogger(__name__)
 
 
-async def send_telegram_alert(message: str, chat_id: str | None = None) -> bool:
-    """Send an HTML-formatted alert message to Telegram asynchronously via httpx."""
-    settings = get_settings()
-    target_chat_id = chat_id or settings.telegram_chat_id
-    bot_token = settings.telegram_bot_token
+async def create_alert(
+    project_id: str | None,
+    severity: str,
+    title: str,
+    message: str,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Persist an in-app security notification to the `notifications` table."""
+    normalized_severity = severity.upper()
+    if normalized_severity not in ("WARNING", "CRITICAL"):
+        normalized_severity = "WARNING"
 
-    if not bot_token or not target_chat_id:
-        logger.warning("Telegram alert skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not configured.")
-        return False
-
-    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-    payload = {
-        "chat_id": target_chat_id,
-        "text": message,
-        "parse_mode": "HTML",
-        "disable_web_page_preview": True,
+    payload: dict[str, Any] = {
+        "project_id": project_id,
+        "severity": normalized_severity,
+        "title": title,
+        "message": message,
+        "metadata": metadata or {},
+        "is_read": False,
     }
 
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.post(url, json=payload)
-            response.raise_for_status()
-        return True
-    except httpx.HTTPError as exc:
-        logger.error("Failed to send Telegram alert: %s", exc)
-        return False
+        supabase = get_supabase_client()
+        result = supabase.table("notifications").insert(payload).execute()
+        return result.data[0] if result.data else None
+    except Exception as exc:
+        logger.error("Failed to create in-app notification: %s", exc)
+        return None
 
 
 async def notify_attack_detected(
+    project_id: str,
     project_name: str,
     session_id: str,
     attack_type: str,
-    severity: str,
     detection_source: str,
     prompt_preview: str,
-    chat_id: str | None = None,
-) -> bool:
-    """Format and dispatch an attack detection alert to Telegram."""
-    truncated_prompt = prompt_preview[:300] + ("..." if len(prompt_preview) > 300 else "")
+    client_ip: str = "unknown",
+    user_agent: str = "unknown",
+    token_id: str | None = None,
+) -> dict[str, Any] | None:
+    """Create a WARNING notification when a session is trapped in the Honeypot."""
+    truncated = prompt_preview[:180] + ("..." if len(prompt_preview) > 180 else "")
+    title = f"[{project_name}] Honeypot Trapped ({attack_type})"
     message = (
-        "<b>[WIT-Gate] Attack Detected</b>\n"
-        f"<b>Project:</b> {html.escape(project_name)}\n"
-        f"<b>Session:</b> <code>{html.escape(session_id)}</code>\n"
-        f"<b>Type:</b> {html.escape(attack_type)} ({html.escape(severity.upper())})\n"
-        f"<b>Source:</b> {html.escape(detection_source)}\n"
-        f"<b>Prompt:</b> <pre>{html.escape(truncated_prompt)}</pre>"
+        f"Phiên {session_id} bị chuyển vào Honeypot bởi {detection_source}. "
+        f"Prompt: \"{truncated}\""
     )
-    return await send_telegram_alert(message, chat_id=chat_id)
+    return await create_alert(
+        project_id=project_id,
+        severity="WARNING",
+        title=title,
+        message=message,
+        metadata={
+            "ip": client_ip,
+            "geo": {},
+            "user_agent": user_agent,
+            "session_id": session_id,
+            "token_id": token_id,
+            "attack_type": attack_type,
+            "detection_source": detection_source,
+        },
+    )
 
 
 async def notify_canary_triggered(
+    project_id: str | None,
     project_name: str,
     session_id: str | None,
     token_type: str,
     token_value: str,
-    chat_id: str | None = None,
-) -> bool:
-    """Format and dispatch a canary token trigger alert to Telegram."""
-    message = (
-        "<b>[WIT-Gate] Canary Token Triggered</b>\n"
-        f"<b>Project:</b> {html.escape(project_name)}\n"
-        f"<b>Session:</b> <code>{html.escape(session_id or 'unknown')}</code>\n"
-        f"<b>Token Type:</b> {html.escape(token_type)}\n"
-        f"<b>Token:</b> <code>{html.escape(token_value)}</code>"
+    client_ip: str = "unknown",
+    user_agent: str = "unknown",
+    geo: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Create a CRITICAL notification when an attacker triggers a Canary Token."""
+    geo = geo or {}
+    location = ", ".join(
+        str(v) for v in (geo.get("city"), geo.get("region"), geo.get("country")) if v
     )
-    return await send_telegram_alert(message, chat_id=chat_id)
+    loc_text = f" ({location})" if location else ""
+    title = f"🚨 [{project_name}] Canary Token Triggered!"
+    message = (
+        f"Mồi nhử {token_value} ({token_type}) đã bị kích hoạt từ IP {client_ip}{loc_text}."
+    )
+    return await create_alert(
+        project_id=project_id,
+        severity="CRITICAL",
+        title=title,
+        message=message,
+        metadata={
+            "ip": client_ip,
+            "geo": geo,
+            "user_agent": user_agent,
+            "session_id": session_id,
+            "token_id": token_value,
+            "token_type": token_type,
+        },
+    )

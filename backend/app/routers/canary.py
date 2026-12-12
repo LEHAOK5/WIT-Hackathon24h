@@ -39,12 +39,12 @@ async def _lookup_geoip(ip: str) -> dict[str, Any]:
 
 
 async def _record_canary_trigger(token_value: str, client_ip: str, user_agent: str) -> None:
-    """Update canary_tokens in Supabase with forensics & fire red Telegram alert."""
+    """Update canary_tokens in Supabase with forensics & create CRITICAL in-app alert."""
     geo_info = await _lookup_geoip(client_ip)
     now_iso = datetime.now(timezone.utc).isoformat()
 
+    project_id: str | None = None
     project_name = "Unknown Project"
-    chat_id: str | None = None
     session_id: str | None = None
     token_type = "canary"
 
@@ -52,19 +52,19 @@ async def _record_canary_trigger(token_value: str, client_ip: str, user_agent: s
         supabase = get_supabase_client()
         existing = (
             supabase.table("canary_tokens")
-            .select("*, projects(name, telegram_chat_id)")
+            .select("*, projects(name)")
             .eq("token_value", token_value)
             .limit(1)
             .execute()
         )
         if existing.data:
             row = existing.data[0]
+            project_id = row.get("project_id")
             session_id = row.get("session_id")
             token_type = row.get("token_type", token_type)
             proj_info = row.get("projects") or {}
             if isinstance(proj_info, dict):
                 project_name = proj_info.get("name") or project_name
-                chat_id = proj_info.get("telegram_chat_id")
 
             supabase.table("canary_tokens").update(
                 {
@@ -79,18 +79,15 @@ async def _record_canary_trigger(token_value: str, client_ip: str, user_agent: s
     except Exception as exc:
         logger.error("Failed to update canary_tokens forensics for %s: %s", token_value, exc)
 
-    location = ", ".join(
-        str(v)
-        for v in (geo_info.get("city"), geo_info.get("region"), geo_info.get("country"))
-        if v
-    )
-    enriched_token = f"{token_value} | IP: {client_ip}" + (f" ({location})" if location else "")
     await notify_canary_triggered(
+        project_id=project_id,
         project_name=project_name,
         session_id=session_id,
-        token_type=f"🚨 {token_type}",
-        token_value=enriched_token,
-        chat_id=chat_id,
+        token_type=token_type,
+        token_value=token_value,
+        client_ip=client_ip,
+        user_agent=user_agent,
+        geo=geo_info,
     )
 
 

@@ -4,11 +4,14 @@ import {
   ChatMessage,
   CreateProjectPayload,
   CreateProjectResponse,
+  NotificationsResponse,
   Project,
 } from "./types";
 
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "http://127.0.0.1:8000";
 
 const STORAGE_KEYS_MAP = "witgate_project_keys";
 
@@ -124,5 +127,27 @@ export async function sendPlaygroundChat(params: {
       messages: params.messages,
       stream: false,
     }),
+  });
+}
+
+export async function fetchNotifications(
+  limit = 30
+): Promise<NotificationsResponse> {
+  return requestJson<NotificationsResponse>(
+    `/admin/notifications?limit=${limit}`
+  );
+}
+
+export async function markNotificationRead(
+  notificationId: string
+): Promise<void> {
+  await requestJson(`/admin/notifications/${encodeURIComponent(notificationId)}/read`, {
+    method: "PATCH",
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await requestJson("/admin/notifications/read-all", {
+    method: "PATCH",
   });
 }

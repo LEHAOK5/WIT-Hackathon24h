@@ -72,3 +72,29 @@ export interface ChatMessage {
   role: "user" | "assistant" | "system";
   content: string;
 }
+
+export interface NotificationMetadata {
+  ip?: string;
+  geo?: GeoInfo;
+  user_agent?: string;
+  session_id?: string;
+  token_id?: string | null;
+  attack_type?: string;
+  token_type?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  project_id: string | null;
+  severity: "WARNING" | "CRITICAL" | string;
+  title: string;
+  message: string;
+  metadata: NotificationMetadata;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationsResponse {
+  notifications: NotificationItem[];
+  unread_count: number;
+}

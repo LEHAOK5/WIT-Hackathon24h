@@ -127,13 +127,15 @@ async def _log_attack_and_alert(
         logger.error("Failed to insert attack_log: %s", exc)
 
     await notify_attack_detected(
+        project_id=str(project["id"]),
         project_name=project.get("name", "Unknown Project"),
         session_id=session_id,
         attack_type=attack_type,
-        severity=severity,
         detection_source=detection_source,
         prompt_preview=user_prompt,
-        chat_id=project.get("telegram_chat_id"),
+        client_ip=client_ip,
+        user_agent=user_agent,
+        token_id=metadata.get("token_id"),
     )
 
 
