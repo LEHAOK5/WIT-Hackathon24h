@@ -45,6 +45,8 @@ const DECOY_TYPE_BADGES: Record<string, { label: string; cls: string }> = {
 };
 import { usePortal } from "@/components/PortalContext";
 import { HeroBanner } from "@/components/HeroBanner";
+import { CommandCenterHud } from "@/components/twin/CommandCenterHud";
+import { useDigitalTwin } from "@/components/twin/DigitalTwinContext";
 
 const ATTACK_TYPE_LABELS: Record<string, string> = {
   NONE: "Người dùng chính đáng",
@@ -214,6 +216,7 @@ function CommandCenterInner() {
     loadingProjects,
     projectsError,
   } = usePortal();
+  const { resetSimulation } = useDigitalTwin();
 
   const [logs, setLogs] = useState<AttackLog[]>([]);
   const [canaries, setCanaries] = useState<CanaryToken[]>([]);
@@ -331,6 +334,7 @@ function CommandCenterInner() {
     setResetFeedback(null);
     try {
       await resetSession(selectedProjectId, sessionId, logId);
+      resetSimulation();
       setResetFeedback(
         `Đã mở khóa phiên "${sessionId}" — chuyển về Người dùng chính đáng.`
       );
@@ -353,6 +357,7 @@ function CommandCenterInner() {
     setResetFeedback(null);
     try {
       await unbanDeviceById(banId);
+      resetSimulation();
       setResetFeedback("Đã mở khóa thiết bị thành công");
       await loadTelemetry(selectedProjectId);
     } catch (err) {
@@ -370,6 +375,7 @@ function CommandCenterInner() {
     setResetFeedback(null);
     try {
       const res = await clearAllBannedDevices(selectedProjectId);
+      resetSimulation();
       setConfirmClearAllOpen(false);
       setResetFeedback(
         `Đã mở khóa toàn bộ ${res.cleared_count} thiết bị thành công`
@@ -564,7 +570,7 @@ function CommandCenterInner() {
   }
 
   return (
-    <div className="space-y-7">
+    <div className={activeTab === "overview" ? "h-full" : "space-y-7"}>
       {combinedError && (
         <div className="rounded-[18px] bg-[#FF5A5F]/10 px-4 py-3 text-xs font-semibold text-[#FF5A5F] flex items-center justify-between">
           <span>Lỗi kết nối: {combinedError}</span>
@@ -580,432 +586,18 @@ function CommandCenterInner() {
         </div>
       )}
 
-      {/* TAB 1: TỔNG QUAN */}
+      {/* TAB 1: TỔNG QUAN (3D DIGITAL TWIN HUD) */}
       {activeTab === "overview" && (
-        <div className="space-y-6">
-          <HeroBanner
-            badge="Command Center"
-            title="Trung tâm Giám sát & Phòng thủ AI Thời gian thực"
-            subtitle="Phân tích ngữ cảnh hội thoại, tự động điều hướng kẻ tấn công sang Honeypot đa tầng và truy vết dấu vết Canary."
-            actions={
-              <>
-                <Link
-                  href="/playground"
-                  className="px-4 py-2 rounded-xl bg-white text-[#1565C0] hover:bg-sky-50 text-xs font-bold shadow-sm transition"
-                >
-                  Phòng Thử Nghiệm
-                </Link>
-                <Link
-                  href="/projects"
-                  className="px-4 py-2 rounded-xl bg-[#0F172A]/25 hover:bg-[#0F172A]/40 text-white border border-white/25 text-xs font-bold transition"
-                >
-                  + Tạo Dự án mới
-                </Link>
-              </>
-            }
+        <div className="h-full min-h-[540px]">
+          <CommandCenterHud
+            totalEvents={stats.totalEvents}
+            uniqueTrappedSessions={stats.uniqueTrappedSessions}
+            blockRate={stats.blockRate}
+            totalCanaries={stats.totalCanaries}
+            triggeredCanaries={stats.triggeredCanaries}
+            bannedCount={bannedDevices.length}
+            projectCount={projects.length}
           />
-          {/* Middle Row: 2 Columns */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left: Dark Credit-Card Style Project & API Key Cards */}
-            <div className="lg:col-span-5 space-y-3.5">
-              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.16)] flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#0F172A]">
-                  Dự án &amp; Khóa API
-                </h2>
-                <Link
-                  href="/projects"
-                  className="px-3 py-1 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-xs font-semibold text-[#1565C0] transition"
-                >
-                  Quản lý ›
-                </Link>
-              </div>
-
-              <div className="space-y-3.5">
-                {topTwoProjects.map((p, idx) => {
-                  const isSelected = p.id === selectedProjectId;
-                  return (
-                    <div
-                      key={p.id}
-                      onClick={() => setSelectedProjectId(p.id)}
-                      className={`relative overflow-hidden rounded-[18px] p-5 text-white cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-[0_18px_38px_-10px_rgba(30,27,75,0.45),0_6px_14px_-4px_rgba(30,27,75,0.2)] border border-white/15 ${
-                        isSelected ? "ring-2 ring-[#29B6F6]" : "opacity-90 hover:opacity-100"
-                      }`}
-                      style={{
-                        background:
-                          idx === 0
-                            ? "linear-gradient(135deg, #0F172A 0%, #1565C0 65%, #312E81 100%)"
-                            : "linear-gradient(135deg, #1565C0 0%, #0F172A 70%, #2E286B 100%)",
-                      }}
-                    >
-                      {/* Decorative Pattern */}
-                      {idx === 0 ? (
-                        <svg
-                          viewBox="0 0 200 90"
-                          className="absolute right-0 bottom-0 w-44 h-24 opacity-30 pointer-events-none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M10 75 Q 55 30, 100 58 T 195 25"
-                            fill="none"
-                            stroke="#29B6F6"
-                            strokeWidth="3"
-                          />
-                          <path
-                            d="M25 88 Q 70 45, 118 68 T 205 40"
-                            fill="none"
-                            stroke="#29B6F6"
-                            strokeWidth="1.5"
-                          />
-                        </svg>
-                      ) : (
-                        <svg
-                          viewBox="0 0 180 90"
-                          className="absolute right-2 bottom-1 w-36 h-20 opacity-20 pointer-events-none"
-                          aria-hidden="true"
-                        >
-                          <circle
-                            cx="130"
-                            cy="50"
-                            r="32"
-                            fill="none"
-                            stroke="#29B6F6"
-                            strokeWidth="1.5"
-                          />
-                          <circle
-                            cx="150"
-                            cy="50"
-                            r="24"
-                            fill="none"
-                            stroke="#FFFFFF"
-                            strokeWidth="1"
-                          />
-                        </svg>
-                      )}
-
-                      <div className="relative z-10 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#29B6F6]">
-                          <span className="w-2 h-2 rounded-full bg-[#29B6F6]" />
-                          Đang bảo vệ
-                        </span>
-                        <ShieldCheck className="h-4 w-4 text-white/70" />
-                      </div>
-
-                      <div className="relative z-10 mt-5">
-                        <div className="text-sm font-bold truncate">
-                          {p.name}
-                        </div>
-                        <div className="font-mono text-xs text-white/75 mt-1">
-                          {p.wit_api_key_prefix}••••••••
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* Dashed "+ Thêm Dự án mới" button */}
-                <Link
-                  href="/projects"
-                  className="flex items-center justify-center gap-2 w-full py-3.5 rounded-[18px] bg-[#F4F8FD] hover:bg-[#EFF6FF] border-2 border-dashed border-[#1565C0]/30 text-xs font-bold text-[#1565C0] transition"
-                >
-                  <Plus className="h-4 w-4" />
-                  Thêm Dự án mới
-                </Link>
-              </div>
-            </div>
-
-            {/* Right: Conversation Logs Card List */}
-            <div className="lg:col-span-7 space-y-3.5">
-              {/* Top Summary Bar aligned with left header */}
-              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.16)] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-bold text-[#0F172A] tabular-nums pr-1">
-                    {groupedSessions.length} phiên ({stats.totalEvents} yêu cầu)
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#2ECC71]/15 font-semibold text-[#2ECC71] tabular-nums">
-                    ↑ Chính đáng ({stats.safeCount})
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FF5A5F]/15 font-semibold text-[#FF5A5F] tabular-nums">
-                    ↓ Bẫy ({stats.honeypotCount})
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={pageIdx === 0}
-                    onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-                    className="w-7 h-7 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center disabled:opacity-40 transition"
-                    aria-label="Trang trước"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pageIdx >= maxPage}
-                    onClick={() => setPageIdx((p) => Math.min(maxPage, p + 1))}
-                    className="w-7 h-7 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center disabled:opacity-40 transition"
-                    aria-label="Trang sau"
-                  >
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {pagedSessions.length === 0 ? (
-                <div className="rounded-[18px] bg-[#F8FBFF] p-10 text-center text-xs text-[#64748B]">
-                  Chưa có hội thoại nào. Hãy thử nghiệm ở Phòng Thử Nghiệm hoặc chat trên web của bạn.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {/* First-arrived Session Highlighted inside dashed lavender container */}
-                  {highlightedSession && (
-                    <div className="rounded-[18px] bg-[#F4F8FD]/80 border border-dashed border-[#1565C0]/30 p-2">
-                      <div className="rounded-[14px] bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                              highlightedSession.isHoneypot
-                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                            }`}
-                          >
-                            {highlightedSession.isHoneypot ? (
-                              <ShieldAlert className="h-5 w-5" />
-                            ) : (
-                              <ShieldCheck className="h-5 w-5" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-[#0F172A] truncate">
-                                {highlightedSession.session_id}
-                              </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1565C0] tabular-nums">
-                                {highlightedSession.messages.length} tin nhắn
-                              </span>
-                              <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
-                                {new Date(
-                                  highlightedSession.firstSeenAt
-                                ).toLocaleTimeString("vi-VN")}
-                              </span>
-                            </div>
-                            <p className="text-xs text-[#64748B] truncate mt-0.5">
-                              {highlightedSession.latestLog.user_prompt}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
-                              highlightedSession.isHoneypot
-                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                            }`}
-                          >
-                            {highlightedSession.maxScore}/100
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedSessionId(highlightedSession.session_id)
-                            }
-                            className="px-3 py-1.5 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] text-xs font-semibold transition"
-                          >
-                            Chi tiết
-                          </button>
-                          {highlightedSession.isHoneypot && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleResetSession(highlightedSession.session_id)
-                              }
-                              disabled={
-                                resettingSession === highlightedSession.session_id
-                              }
-                              className="px-3.5 py-1.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-xs font-semibold transition disabled:opacity-50"
-                            >
-                              {resettingSession === highlightedSession.session_id
-                                ? "Đang mở..."
-                                : "Mở khóa phiên"}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Other Grouped Sessions */}
-                  <div className="space-y-2">
-                    {otherPagedSessions.map((session) => (
-                      <div
-                        key={session.session_id}
-                        className="rounded-[16px] bg-white hover:bg-white p-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(21,101,192,0.14),0_2px_6px_-2px_rgba(26,26,46,0.05)] hover:-translate-y-0.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                              session.isHoneypot
-                                ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                                : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                            }`}
-                          >
-                            {session.isHoneypot ? (
-                              <ShieldAlert className="h-4 w-4" />
-                            ) : (
-                              <ShieldCheck className="h-4 w-4" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-[#0F172A] truncate">
-                                {session.session_id}
-                              </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1565C0] tabular-nums">
-                                {session.messages.length} tin nhắn
-                              </span>
-                              <span className="text-[11px] font-mono text-[#64748B] tabular-nums">
-                                {new Date(
-                                  session.firstSeenAt
-                                ).toLocaleTimeString("vi-VN")}
-                              </span>
-                            </div>
-                            <p className="text-xs text-[#64748B] truncate mt-0.5">
-                              {session.latestLog.user_prompt}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`font-mono text-xs font-bold tabular-nums ${
-                              session.isHoneypot
-                                ? "text-[#FF5A5F]"
-                                : "text-[#2ECC71]"
-                            }`}
-                          >
-                            {session.maxScore}/100
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedSessionId(session.session_id)
-                            }
-                            className="px-3 py-1.5 rounded-full bg-[#F4F8FD] hover:bg-[#EFF6FF] text-[#1565C0] text-xs font-semibold transition"
-                          >
-                            Chi tiết
-                          </button>
-                          {session.isHoneypot && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleResetSession(session.session_id)
-                              }
-                              disabled={resettingSession === session.session_id}
-                              className="px-3.5 py-1.5 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-white text-xs font-semibold transition disabled:opacity-50"
-                            >
-                              {resettingSession === session.session_id
-                                ? "Đang mở..."
-                                : "Mở khóa phiên"}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Bottom Row: Tổng quan nhanh hệ thống (4 equal KPI Cards with SVG Charts) */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#0F172A]">
-                Tổng quan nhanh hệ thống
-              </h2>
-              <Link
-                href="/portal?tab=logs"
-                className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
-              >
-                Xem toàn bộ nhật ký ›
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {/* KPI 1: Area Chart */}
-              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-[#64748B]">
-                      Tổng lượt hỏi AI
-                    </div>
-                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
-                      {stats.totalEvents}
-                    </div>
-                  </div>
-                  <span className="bg-sky-50 text-blue-600 rounded-full p-2.5 flex items-center justify-center">
-                    <ArrowUpRight className="h-4 w-4" />
-                  </span>
-                </div>
-                <AreaWaveChart />
-              </div>
-
-              {/* KPI 2: Sky Line Chart */}
-              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-[#64748B]">
-                      Phiên đang bị bẫy
-                    </div>
-                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
-                      {stats.uniqueTrappedSessions}
-                    </div>
-                  </div>
-                  <span className="bg-amber-50 text-amber-600 rounded-full p-2.5 flex items-center justify-center">
-                    <ShieldAlert className="h-4 w-4" />
-                  </span>
-                </div>
-                <CyanLineChart />
-              </div>
-
-              {/* KPI 3: Bar Chart */}
-              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-[#64748B]">
-                      Mồi nhử đã tung
-                    </div>
-                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
-                      {stats.totalCanaries}
-                    </div>
-                  </div>
-                  <span className="bg-rose-50 text-rose-600 rounded-full p-2.5 flex items-center justify-center">
-                    <Globe className="h-4 w-4" />
-                  </span>
-                </div>
-                <AlternatingBarChart />
-              </div>
-
-              {/* KPI 4: Donut Chart */}
-              <div className="rounded-2xl bg-white p-5 border border-blue-100 shadow-[0_6px_24px_rgba(21,101,192,0.07)] hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-xs font-medium text-[#64748B]">
-                      Tỷ lệ chuyển hướng bẫy
-                    </div>
-                    <div className="text-2xl font-bold text-[#0F172A] mt-1 tabular-nums">
-                      {stats.blockRate}%
-                    </div>
-                  </div>
-                  <span className="bg-emerald-50 text-emerald-600 rounded-full p-2.5 flex items-center justify-center">
-                    <ShieldCheck className="h-4 w-4" />
-                  </span>
-                </div>
-                <DonutRatioChart rate={stats.blockRate} />
-              </div>
-            </div>
-          </section>
         </div>
       )}
 

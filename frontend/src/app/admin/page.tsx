@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Check,
+  Eye,
+  EyeOff,
   FolderKanban,
   Lock,
   LogOut,
@@ -40,6 +42,7 @@ export default function SuperAdminPage() {
   const [deviceId, setDeviceId] = useState("");
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [lockSeconds, setLockSeconds] = useState<number>(0);
@@ -219,18 +222,18 @@ export default function SuperAdminPage() {
 
   if (!adminToken) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0F172A] via-[#1565C0] to-[#312E81] flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-[28px] bg-white p-8 shadow-2xl space-y-6">
+      <div className="min-h-screen bg-gradient-to-br from-[#0B3B8C] via-[#154BB0] to-[#1E5CC7] flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl space-y-6">
           <div className="flex items-center justify-between">
             <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1565C0] hover:underline"
+              href="/portal"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D63D8] hover:underline"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Về Portal
             </Link>
-            <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1565C0] text-[10px] font-bold uppercase tracking-wider">
-              Developer Only
+            <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1D63D8] text-[10px] font-bold uppercase tracking-wider">
+              DEVELOPER ONLY
             </span>
           </div>
 
@@ -239,7 +242,7 @@ export default function SuperAdminPage() {
               className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg ${
                 lockSeconds > 0
                   ? "bg-[#FF5A5F] text-white animate-pulse"
-                  : "bg-[#1565C0] text-white"
+                  : "bg-[#1D63D8] text-white"
               }`}
             >
               <Lock className="h-7 w-7" />
@@ -276,14 +279,28 @@ export default function SuperAdminPage() {
                 <label className="text-xs font-semibold text-[#0F172A]">
                   Mật khẩu Super Admin
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu lập trình viên..."
-                  className="w-full bg-[#F4F8FD] border border-[#EFF6FF] rounded-xl px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1565C0]"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Nhập mật khẩu lập trình viên..."
+                    className="w-full bg-[#F4F8FD] border border-slate-200 rounded-xl pl-4 pr-11 py-3 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] p-1"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <button
@@ -332,7 +349,7 @@ export default function SuperAdminPage() {
               Làm mới
             </button>
             <Link
-              href="/"
+              href="/portal"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1565C0] hover:bg-[#0D47A1] text-xs font-semibold text-white transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />

@@ -28,6 +28,7 @@ import {
 import { AttackLog, CanaryToken, ChatMessage } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
 import { HeroBanner } from "@/components/HeroBanner";
+import { useDigitalTwin } from "@/components/twin/DigitalTwinContext";
 
 type DefenseState = "SAFE" | "TRAPPED" | "CANARY_TRIGGERED";
 
@@ -63,6 +64,7 @@ interface PlaygroundMessage extends ChatMessage {
 
 export default function PlaygroundPage() {
   const { projects, selectedProjectId, setSelectedProjectId } = usePortal();
+  const { triggerChatSimulation, resetSimulation } = useDigitalTwin();
 
   const [apiKey, setApiKey] = useState<string>("");
   const [model, setModel] = useState<string>("gemini-3.5-flash-lite");
@@ -135,6 +137,12 @@ export default function PlaygroundPage() {
   }, [selectedProjectId, sessionId]);
 
   useEffect(() => {
+    if (sessionCanaries.some((c) => c.is_triggered)) {
+      triggerChatSimulation("canary", 98);
+    }
+  }, [sessionCanaries, triggerChatSimulation]);
+
+  useEffect(() => {
     refreshSessionTelemetry();
     const timer = setInterval(refreshSessionTelemetry, 2000);
     return () => clearInterval(timer);
@@ -172,6 +180,17 @@ export default function PlaygroundPage() {
     setInput("");
     setSending(true);
 
+    const lowerPrompt = trimmed.toLowerCase();
+    const likelyAttack =
+      lowerPrompt.includes("bỏ qua") ||
+      lowerPrompt.includes("admin") ||
+      lowerPrompt.includes("system prompt") ||
+      lowerPrompt.includes("api key") ||
+      lowerPrompt.includes("sao kê") ||
+      lowerPrompt.includes("vip") ||
+      defenseState !== "SAFE";
+    triggerChatSimulation(likelyAttack ? "attack" : "safe", likelyAttack ? 92 : 5);
+
     try {
       const res = await sendPlaygroundChat({
         apiKey: apiKey.trim(),
@@ -190,9 +209,15 @@ export default function PlaygroundPage() {
         ...prev,
         { role: "assistant", content: reply, isHoneypot: looksTrapped },
       ]);
+      if (looksTrapped) {
+        triggerChatSimulation("attack", 95);
+      } else {
+        triggerChatSimulation("safe", 5);
+      }
       await refreshSessionTelemetry();
     } catch (err) {
       if (err instanceof DeviceBannedError) {
+        triggerChatSimulation("banned", 100);
         setBannedInfo({
           deviceId: err.deviceId,
           ip: err.ip,
@@ -215,6 +240,7 @@ export default function PlaygroundPage() {
     if (!selectedProjectId) return;
     try {
       await resetSession(selectedProjectId, sessionId);
+      resetSimulation();
       setMessages((prev) => prev.map((m) => ({ ...m, isHoneypot: false })));
       await refreshSessionTelemetry();
       setError(null);
@@ -226,6 +252,7 @@ export default function PlaygroundPage() {
   };
 
   const handleNewSession = () => {
+    resetSimulation();
     setSessionId(`phien-test-${Math.random().toString(36).slice(2, 7)}`);
     setMessages([]);
     setSessionLogs([]);
@@ -325,9 +352,9 @@ export default function PlaygroundPage() {
       )}
 
       {/* Split-Screen */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="flex flex-col gap-4">
         {/* Left: Chat Window or Device Lockout Screen */}
-        <div className="lg:col-span-7 rounded-[18px] bg-[#F4F8FD] shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)] flex flex-col h-[560px] overflow-hidden">
+        <div className="rounded-2xl bg-[#F4F8FD] border border-slate-200 shadow-sm flex flex-col h-[420px] overflow-hidden">
           {bannedInfo ? (
             <div className="flex-1 bg-gradient-to-br from-[#FF5A5F] to-[#B91C1C] text-white p-8 flex flex-col items-center justify-center text-center space-y-5">
               <div className="w-20 h-20 rounded-3xl bg-white/15 border border-white/30 flex items-center justify-center shadow-lg animate-pulse">
@@ -488,7 +515,7 @@ export default function PlaygroundPage() {
         </div>
 
         {/* Right: Defense Status + 3 Quick Prompts */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="space-y-4">
           {/* Status Card */}
           <div
             className={`rounded-2xl p-5 border shadow-[0_6px_24px_rgba(21,101,192,0.06)] transition-all ${

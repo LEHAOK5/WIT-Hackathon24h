@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { PortalProvider } from "@/components/PortalContext";
+import { DigitalTwinProvider } from "@/components/twin/DigitalTwinContext";
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
@@ -48,7 +49,9 @@ export default function RootLayout({
         className={`${beVietnamPro.variable} ${inter.variable} ${jetbrainsMono.variable} font-sans bg-[var(--color-surface)] text-[var(--color-text-heading)] antialiased`}
       >
         <PortalProvider>
-          <AppShell>{children}</AppShell>
+          <DigitalTwinProvider>
+            <AppShell>{children}</AppShell>
+          </DigitalTwinProvider>
         </PortalProvider>
       </body>
     </html>
