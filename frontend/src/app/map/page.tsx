@@ -10,6 +10,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Siren,
   X,
 } from "lucide-react";
@@ -18,8 +19,10 @@ import {
   fetchProjectLogs,
   resetSession,
 } from "@/lib/api";
-import { AttackLog, CanaryToken } from "@/lib/types";
+import { AttackLog, CanaryToken, GeoInfo } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
+
+type DangerLevel = "CRITICAL" | "WARNING" | "SAFE";
 
 interface EnrichedCanary extends CanaryToken {
   projectName: string;
@@ -29,13 +32,55 @@ interface EnrichedLog extends AttackLog {
   projectName: string;
 }
 
-interface MapCluster {
-  key: string;
+interface SessionMapPoint {
+  key: string; // `${project_id}::${session_id}`
+  projectId: string;
+  projectName: string;
+  sessionId: string;
+  dangerLevel: DangerLevel;
+  ip: string;
+  geo: GeoInfo;
+  userAgent: string;
+  canaryValues: string[];
+  triggeredCount: number;
+  lastActivityAt: string;
+  logs: EnrichedLog[];
   x: number;
   y: number;
-  hits: EnrichedCanary[];
-  primary: EnrichedCanary;
 }
+
+const DANGER_META: Record<
+  DangerLevel,
+  {
+    label: string;
+    color: string;
+    badgeBg: string;
+    badgeText: string;
+    priority: number;
+  }
+> = {
+  CRITICAL: {
+    label: "Nguy hiểm cao (Cắn mồi)",
+    color: "#FF5A5F",
+    badgeBg: "bg-[#FF5A5F]",
+    badgeText: "text-white",
+    priority: 3,
+  },
+  WARNING: {
+    label: "Cảnh báo (Sập bẫy)",
+    color: "#F59E0B",
+    badgeBg: "bg-[#F59E0B]/15",
+    badgeText: "text-[#B45309]",
+    priority: 2,
+  },
+  SAFE: {
+    label: "Người dùng chính đáng",
+    color: "#2ECC71",
+    badgeBg: "bg-[#2ECC71]/15",
+    badgeText: "text-[#15803D]",
+    priority: 1,
+  },
+};
 
 function projectLatLonToSvg(loc?: string): { x: number; y: number } {
   if (!loc || !loc.includes(",")) {
@@ -47,7 +92,7 @@ function projectLatLonToSvg(loc?: string): { x: number; y: number } {
   if (Number.isNaN(lat) || Number.isNaN(lon)) {
     return { x: 475, y: 155 };
   }
-  const x = Math.max(36, Math.min(540, ((lon + 180) / 360) * 600));
+  const x = Math.max(40, Math.min(540, ((lon + 180) / 360) * 600));
   const y = Math.max(30, Math.min(250, ((90 - lat) / 180) * 280));
   return { x, y };
 }
@@ -59,18 +104,21 @@ export default function AttackerMapPage() {
   const [filterProjectId, setFilterProjectId] = useState<string>(
     selectedProjectId || "all"
   );
-  const [selectedHitId, setSelectedHitId] = useState<string | null>(null);
-  const [conversationModalHit, setConversationModalHit] =
-    useState<EnrichedCanary | null>(null);
+  const [dangerFilter, setDangerFilter] = useState<"ALL" | DangerLevel>("ALL");
+  const [selectedSessionKey, setSelectedSessionKey] = useState<string | null>(
+    null
+  );
+  const [conversationModalKey, setConversationModalKey] = useState<
+    string | null
+  >(null);
   const [resettingSession, setResettingSession] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [lastUpdated, setLastUpdated] = useState<string>("");
 
-  // Sync map filter whenever the user switches project in the Header
   useEffect(() => {
     if (selectedProjectId) {
       setFilterProjectId(selectedProjectId);
-      setSelectedHitId(null);
+      setSelectedSessionKey(null);
     }
   }, [selectedProjectId]);
 
@@ -95,22 +143,15 @@ export default function AttackerMapPage() {
         })
       );
 
-      const mergedCanaries = results
-        .flatMap((r) => r.canaries)
-        .sort(
-          (a, b) =>
-            new Date(b.last_triggered_at || b.created_at).getTime() -
-            new Date(a.last_triggered_at || a.created_at).getTime()
-        );
-      const mergedLogs = results
-        .flatMap((r) => r.logs)
-        .sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-        );
-
-      setAllCanaries(mergedCanaries);
-      setAllLogs(mergedLogs);
+      setAllCanaries(results.flatMap((r) => r.canaries));
+      setAllLogs(
+        results
+          .flatMap((r) => r.logs)
+          .sort(
+            (a, b) =>
+              new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+          )
+      );
       setLastUpdated(new Date().toLocaleTimeString("vi-VN"));
     } catch {
       // Ignore transient errors
@@ -125,21 +166,135 @@ export default function AttackerMapPage() {
     return () => clearInterval(timer);
   }, [loadAllData]);
 
-  const filteredTriggered = useMemo(() => {
-    return allCanaries.filter((c) => {
-      if (!c.is_triggered) return false;
-      if (filterProjectId !== "all" && c.project_id !== filterProjectId) {
-        return false;
+  // Aggregate ALL conversation sessions across projects with full forensics + danger level
+  const allSessionPoints = useMemo<SessionMapPoint[]>(() => {
+    const map: Record<
+      string,
+      {
+        projectId: string;
+        projectName: string;
+        sessionId: string;
+        logs: EnrichedLog[];
+        canaries: EnrichedCanary[];
       }
-      return true;
-    });
-  }, [allCanaries, filterProjectId]);
+    > = {};
 
-  // Spread markers that share the same GeoIP coordinates into distinct non-overlapping spots
-  const mapClusters = useMemo<MapCluster[]>(() => {
+    for (const log of allLogs) {
+      if (filterProjectId !== "all" && log.project_id !== filterProjectId) {
+        continue;
+      }
+      const key = `${log.project_id}::${log.session_id}`;
+      if (!map[key]) {
+        map[key] = {
+          projectId: log.project_id,
+          projectName: log.projectName,
+          sessionId: log.session_id,
+          logs: [],
+          canaries: [],
+        };
+      }
+      map[key].logs.push(log);
+    }
+
+    for (const c of allCanaries) {
+      if (filterProjectId !== "all" && c.project_id !== filterProjectId) {
+        continue;
+      }
+      const sid = c.session_id || "unknown";
+      const key = `${c.project_id}::${sid}`;
+      if (!map[key]) {
+        map[key] = {
+          projectId: c.project_id,
+          projectName: c.projectName,
+          sessionId: sid,
+          logs: [],
+          canaries: [],
+        };
+      }
+      map[key].canaries.push(c);
+    }
+
+    const rawPoints = Object.entries(map).map(([key, group]) => {
+      const triggeredCanaries = group.canaries.filter((c) => c.is_triggered);
+      const hasHoneypot = group.logs.some(
+        (l) => Boolean(l.honeypot_response) || l.detection_source !== "none"
+      );
+
+      let dangerLevel: DangerLevel = "SAFE";
+      if (triggeredCanaries.length > 0) {
+        dangerLevel = "CRITICAL";
+      } else if (hasHoneypot) {
+        dangerLevel = "WARNING";
+      }
+
+      const latestLog = group.logs[group.logs.length - 1];
+      const latestCanary = triggeredCanaries[0] || group.canaries[0];
+      const logGeo = (latestLog?.metadata?.geo || {}) as GeoInfo;
+      const canaryGeo = (latestCanary?.geo_info || {}) as GeoInfo;
+      const geo: GeoInfo = canaryGeo.loc || canaryGeo.city ? canaryGeo : logGeo;
+
+      const ip =
+        latestCanary?.triggered_ip ||
+        latestLog?.client_ip ||
+        (latestLog?.metadata?.ip as string) ||
+        "unknown";
+
+      const userAgent =
+        latestCanary?.triggered_user_agent ||
+        latestLog?.user_agent ||
+        "unknown";
+
+      const canaryValues = Array.from(
+        new Set(group.canaries.map((c) => c.token_value))
+      );
+      const triggeredCount = triggeredCanaries.reduce(
+        (sum, c) => sum + (c.triggered_count || 1),
+        0
+      );
+
+      const lastActivityAt =
+        latestCanary?.last_triggered_at ||
+        latestLog?.created_at ||
+        latestCanary?.created_at ||
+        new Date().toISOString();
+
+      return {
+        key,
+        projectId: group.projectId,
+        projectName: group.projectName,
+        sessionId: group.sessionId,
+        dangerLevel,
+        ip,
+        geo,
+        userAgent,
+        canaryValues,
+        triggeredCount,
+        lastActivityAt,
+        logs: group.logs,
+      };
+    });
+
+    // Sort by danger priority (CRITICAL -> WARNING -> SAFE) then recency
+    rawPoints.sort((a, b) => {
+      const pDiff =
+        DANGER_META[b.dangerLevel].priority -
+        DANGER_META[a.dangerLevel].priority;
+      if (pDiff !== 0) return pDiff;
+      return (
+        new Date(b.lastActivityAt).getTime() -
+        new Date(a.lastActivityAt).getTime()
+      );
+    });
+
+    // Apply danger filter
+    const filtered = rawPoints.filter((pt) =>
+      dangerFilter === "ALL" ? true : pt.dangerLevel === dangerFilter
+    );
+
+    // Spread markers so sessions in the same city/IP appear in distinct spots
     const coordCounts: Record<string, number> = {};
-    return filteredTriggered.map((hit) => {
-      const base = projectLatLonToSvg(hit.geo_info?.loc);
+    return filtered.map((pt) => {
+      const base = projectLatLonToSvg(pt.geo.loc);
       const bucket = `${Math.round(base.x / 10)}_${Math.round(base.y / 10)}`;
       const idx = coordCounts[bucket] || 0;
       coordCounts[bucket] = idx + 1;
@@ -147,40 +302,50 @@ export default function AttackerMapPage() {
       let x = base.x;
       let y = base.y;
       if (idx > 0) {
-        // Golden-angle spiral spread so multiple hits never sit on the exact same spot
         const angle = idx * 2.39996;
-        const radius = 42 + Math.floor((idx - 1) / 3) * 30;
+        const radius = 44 + Math.floor((idx - 1) / 3) * 30;
         x = Math.max(48, Math.min(540, base.x + Math.cos(angle) * radius * 1.3));
         y = Math.max(32, Math.min(248, base.y + Math.sin(angle) * radius * 0.85));
       }
 
-      return {
-        key: hit.id,
-        x,
-        y,
-        hits: [hit],
-        primary: hit,
-      };
+      return { ...pt, x, y };
     });
-  }, [filteredTriggered]);
+  }, [allLogs, allCanaries, filterProjectId, dangerFilter]);
 
-  const selectedHit = useMemo(
+  const counts = useMemo(() => {
+    // Count across current project filter before dangerFilter
+    const base = { CRITICAL: 0, WARNING: 0, SAFE: 0 };
+    const seen: Record<string, DangerLevel> = {};
+    for (const log of allLogs) {
+      if (filterProjectId !== "all" && log.project_id !== filterProjectId) continue;
+      const k = `${log.project_id}::${log.session_id}`;
+      const isTrap = Boolean(log.honeypot_response) || log.detection_source !== "none";
+      if (!seen[k]) seen[k] = isTrap ? "WARNING" : "SAFE";
+      else if (isTrap && seen[k] === "SAFE") seen[k] = "WARNING";
+    }
+    for (const c of allCanaries) {
+      if (filterProjectId !== "all" && c.project_id !== filterProjectId) continue;
+      const k = `${c.project_id}::${c.session_id || "unknown"}`;
+      if (c.is_triggered) seen[k] = "CRITICAL";
+      else if (!seen[k]) seen[k] = "WARNING";
+    }
+    Object.values(seen).forEach((lvl) => {
+      base[lvl] += 1;
+    });
+    return base;
+  }, [allLogs, allCanaries, filterProjectId]);
+
+  const selectedSession = useMemo(
     () =>
-      filteredTriggered.find((c) => c.id === selectedHitId) ||
-      filteredTriggered[0] ||
+      allSessionPoints.find((s) => s.key === selectedSessionKey) ||
+      allSessionPoints[0] ||
       null,
-    [filteredTriggered, selectedHitId]
+    [allSessionPoints, selectedSessionKey]
   );
 
-  const getSessionConversation = useCallback(
-    (hit: EnrichedCanary | null): EnrichedLog[] => {
-      if (!hit || !hit.session_id) return [];
-      return allLogs.filter(
-        (l) =>
-          l.project_id === hit.project_id && l.session_id === hit.session_id
-      );
-    },
-    [allLogs]
+  const modalSession = useMemo(
+    () => allSessionPoints.find((s) => s.key === conversationModalKey) || null,
+    [allSessionPoints, conversationModalKey]
   );
 
   const handleResetSession = async (projectId: string, sessionId: string) => {
@@ -188,18 +353,13 @@ export default function AttackerMapPage() {
     try {
       await resetSession(projectId, sessionId);
       await loadAllData();
-      setConversationModalHit(null);
+      setConversationModalKey(null);
     } catch {
       // Ignore
     } finally {
       setResettingSession(null);
     }
   };
-
-  const modalConversation = useMemo(
-    () => getSessionConversation(conversationModalHit),
-    [conversationModalHit, getSessionConversation]
-  );
 
   return (
     <div className="space-y-6">
@@ -208,10 +368,10 @@ export default function AttackerMapPage() {
         <div>
           <h2 className="text-xl font-bold text-[#1A1A2E] tracking-tight flex items-center gap-2">
             <Radar className="h-5 w-5 text-[#4B3B9B]" />
-            Bản đồ Quét Vị trí Kẻ Tấn Công
+            Bản đồ Quét Phiên Hội thoại &amp; Mức độ Nguy hiểm
           </h2>
           <p className="text-xs text-[#8E8EA9] mt-1">
-            Tổng hợp vị trí GeoIP, IP thật và chi tiết cuộc hội thoại của từng phiên cắn mồi.
+            Mọi phiên hội thoại đều thu thập đầy đủ IP thật, Vị trí GeoIP, Thiết bị &amp; Mồi nhử theo mức độ rủi ro.
           </p>
         </div>
 
@@ -226,7 +386,7 @@ export default function AttackerMapPage() {
             onChange={(e) => {
               const val = e.target.value;
               setFilterProjectId(val);
-              setSelectedHitId(null);
+              setSelectedSessionKey(null);
               if (val !== "all") {
                 setSelectedProjectId(val);
               }
@@ -243,6 +403,57 @@ export default function AttackerMapPage() {
         </div>
       </div>
 
+      {/* Danger Level Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setDangerFilter("ALL")}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition shadow-sm ${
+            dangerFilter === "ALL"
+              ? "bg-[#4B3B9B] text-white"
+              : "bg-white text-[#1A1A2E] hover:bg-[#F4F2FB]"
+          }`}
+        >
+          Tất cả phiên ({counts.CRITICAL + counts.WARNING + counts.SAFE})
+        </button>
+        <button
+          type="button"
+          onClick={() => setDangerFilter("CRITICAL")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition shadow-sm ${
+            dangerFilter === "CRITICAL"
+              ? "bg-[#FF5A5F] text-white"
+              : "bg-white text-[#FF5A5F] hover:bg-[#FF5A5F]/10"
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-current" />
+          Nguy hiểm cao ({counts.CRITICAL})
+        </button>
+        <button
+          type="button"
+          onClick={() => setDangerFilter("WARNING")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition shadow-sm ${
+            dangerFilter === "WARNING"
+              ? "bg-[#F59E0B] text-white"
+              : "bg-white text-[#B45309] hover:bg-[#F59E0B]/10"
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
+          Sập bẫy ({counts.WARNING})
+        </button>
+        <button
+          type="button"
+          onClick={() => setDangerFilter("SAFE")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition shadow-sm ${
+            dangerFilter === "SAFE"
+              ? "bg-[#2ECC71] text-white"
+              : "bg-white text-[#15803D] hover:bg-[#2ECC71]/10"
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-[#2ECC71]" />
+          Người dùng chính đáng ({counts.SAFE})
+        </button>
+      </div>
+
       {/* 3D Radar Map Card */}
       <div className="rounded-[22px] bg-gradient-to-br from-[#1E1B4B] via-[#23235B] to-[#312E81] p-5 sm:p-6 text-white shadow-[0_20px_44px_-12px_rgba(30,27,75,0.45)] border border-white/10 relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4 relative z-10">
@@ -251,25 +462,37 @@ export default function AttackerMapPage() {
               <Crosshair className="h-4 w-4 text-[#38D9D6]" />
             </span>
             <div>
-              <div className="text-sm font-bold">Radar Định Vị Trực Tuyến</div>
+              <div className="text-sm font-bold">
+                Radar Theo dõi Theo Phiên &amp; Mức độ Nguy hiểm
+              </div>
               <div className="text-[11px] text-white/65 tabular-nums">
-                {mapClusters.length} cụm tọa độ • {filteredTriggered.length} lượt cắn mồi
+                Đang hiển thị {allSessionPoints.length} phiên hội thoại
               </div>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5A5F]/20 text-[#FF5A5F] border border-[#FF5A5F]/40 text-xs font-bold tabular-nums">
-            <Siren className="h-3.5 w-3.5 animate-pulse" />
-            {filteredTriggered.length} cảnh báo vị trí
-          </span>
+          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-[#FF5A5F] font-bold">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#FF5A5F]" />
+              Cắn mồi
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#F59E0B] font-bold">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+              Sập bẫy
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#2ECC71] font-bold">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#2ECC71]" />
+              Chính đáng
+            </span>
+          </div>
         </div>
 
-        {/* SVG World Grid & Clustered Attack Beacons */}
+        {/* SVG World Grid & Session Markers */}
         <div className="relative rounded-2xl bg-[#141236]/75 border border-white/10 overflow-hidden">
           <svg
             viewBox="0 0 600 280"
             className="w-full h-64 sm:h-72"
-            aria-label="Bản đồ quét vị trí kẻ tấn công"
+            aria-label="Bản đồ quét phiên hội thoại"
           >
             {[70, 140, 210].map((y) => (
               <line
@@ -309,65 +532,62 @@ export default function AttackerMapPage() {
               />
             ))}
 
-            {/* Clustered Beacons — zero overlapping text */}
-            {mapClusters.map((cluster) => {
-              const isSelected = cluster.hits.some(
-                (h) => h.id === selectedHit?.id
-              );
-              const labelText =
-                cluster.primary.triggered_ip ||
-                cluster.primary.session_id ||
-                cluster.primary.token_value;
-              const pillWidth = Math.max(92, labelText.length * 6.4 + 16);
+            {allSessionPoints.map((pt) => {
+              const isSelected = selectedSession?.key === pt.key;
+              const markerColor = DANGER_META[pt.dangerLevel].color;
+              const labelText = pt.sessionId;
+              const pillWidth = Math.max(88, labelText.length * 6.2 + 16);
               const pillX =
-                cluster.x + 12 + pillWidth > 592
-                  ? cluster.x - 12 - pillWidth
-                  : cluster.x + 12;
+                pt.x + 12 + pillWidth > 592
+                  ? pt.x - 12 - pillWidth
+                  : pt.x + 12;
 
               return (
                 <g
-                  key={cluster.key}
-                  onClick={() => setSelectedHitId(cluster.primary.id)}
+                  key={pt.key}
+                  onClick={() => setSelectedSessionKey(pt.key)}
                   className="cursor-pointer"
                 >
+                  {pt.dangerLevel !== "SAFE" && (
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isSelected ? "18" : "13"}
+                      fill={markerColor}
+                      fillOpacity="0.22"
+                      className="animate-ping"
+                    />
+                  )}
                   <circle
-                    cx={cluster.x}
-                    cy={cluster.y}
-                    r={isSelected ? "18" : "13"}
-                    fill="#FF5A5F"
-                    fillOpacity="0.22"
-                    className="animate-ping"
-                  />
-                  <circle
-                    cx={cluster.x}
-                    cy={cluster.y}
+                    cx={pt.x}
+                    cy={pt.y}
                     r={isSelected ? "11" : "8"}
                     fill="none"
-                    stroke={isSelected ? "#38D9D6" : "#FF5A5F"}
+                    stroke={isSelected ? "#38D9D6" : markerColor}
                     strokeWidth="1.8"
                   />
                   <circle
-                    cx={cluster.x}
-                    cy={cluster.y}
+                    cx={pt.x}
+                    cy={pt.y}
                     r="5"
-                    fill={isSelected ? "#38D9D6" : "#FF5A5F"}
+                    fill={isSelected ? "#38D9D6" : markerColor}
                   />
 
-                  {/* Clean Pill Label */}
                   <rect
                     x={pillX}
-                    y={cluster.y - 11}
+                    y={pt.y - 11}
                     width={pillWidth}
                     height="22"
                     rx="11"
                     fill={isSelected ? "#38D9D6" : "#1E1B4B"}
                     fillOpacity="0.92"
-                    stroke="rgba(255,255,255,0.22)"
+                    stroke={markerColor}
+                    strokeOpacity="0.7"
                     strokeWidth="1"
                   />
                   <text
                     x={pillX + pillWidth / 2}
-                    y={cluster.y + 3.5}
+                    y={pt.y + 3.5}
                     textAnchor="middle"
                     fill={isSelected ? "#141236" : "#FFFFFF"}
                     fontSize="10"
@@ -382,60 +602,62 @@ export default function AttackerMapPage() {
           </svg>
         </div>
 
-        {/* Selected Beacon Details Bar + View Conversation Button */}
-        {selectedHit && (
+        {/* Selected Session Details Bar */}
+        {selectedSession && (
           <div className="mt-4 rounded-2xl bg-white/10 backdrop-blur-md p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
               <div>
                 <div className="text-white/60 text-[11px]">Dự án / Phiên</div>
                 <div className="font-bold text-white truncate">
-                  {selectedHit.projectName}
+                  {selectedSession.projectName}
                 </div>
                 <div className="font-mono text-[#38D9D6] truncate">
-                  {selectedHit.session_id || "—"}
+                  {selectedSession.sessionId}
                 </div>
               </div>
               <div>
                 <div className="text-white/60 text-[11px]">Địa chỉ IP thật</div>
-                <div className="font-mono font-bold text-[#FF5A5F]">
-                  {selectedHit.triggered_ip || "—"}
+                <div className="font-mono font-bold text-white">
+                  {selectedSession.ip}
                 </div>
                 <div className="text-white/70 truncate">
-                  {selectedHit.geo_info?.org || "Không rõ nhà mạng"}
+                  {selectedSession.geo.org || "Không rõ nhà mạng"}
                 </div>
               </div>
               <div>
                 <div className="text-white/60 text-[11px]">Vị trí GeoIP</div>
                 <div className="font-semibold text-white">
                   {[
-                    selectedHit.geo_info?.city,
-                    selectedHit.geo_info?.region,
-                    selectedHit.geo_info?.country,
+                    selectedSession.geo.city,
+                    selectedSession.geo.region,
+                    selectedSession.geo.country,
                   ]
                     .filter(Boolean)
-                    .join(", ") || "Đang xác định"}
+                    .join(", ") || "Nội bộ / Đang xác định"}
                 </div>
                 <div className="font-mono text-white/60">
-                  Tọa độ: {selectedHit.geo_info?.loc || "—"}
+                  Mức độ: {DANGER_META[selectedSession.dangerLevel].label}
                 </div>
               </div>
               <div>
                 <div className="text-white/60 text-[11px]">Thiết bị &amp; Mồi nhử</div>
                 <div
                   className="text-white truncate"
-                  title={selectedHit.triggered_user_agent || ""}
+                  title={selectedSession.userAgent}
                 >
-                  {selectedHit.triggered_user_agent || "—"}
+                  {selectedSession.userAgent}
                 </div>
-                <div className="font-mono text-white/60 truncate">
-                  Mồi: {selectedHit.token_value}
+                <div className="font-mono text-white/75 truncate">
+                  {selectedSession.canaryValues.length > 0
+                    ? selectedSession.canaryValues.join(", ")
+                    : "Không có mồi nhử"}
                 </div>
               </div>
             </div>
 
             <button
               type="button"
-              onClick={() => setConversationModalHit(selectedHit)}
+              onClick={() => setConversationModalKey(selectedSession.key)}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#38D9D6] hover:bg-[#2bc4c1] text-[#141236] font-bold text-xs shrink-0 shadow-md transition"
             >
               <MessageSquareText className="h-4 w-4" />
@@ -445,93 +667,122 @@ export default function AttackerMapPage() {
         )}
       </div>
 
-      {/* Full Aggregated Attacker Directory */}
+      {/* Full Session Directory Cards */}
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-[#1A1A2E] flex items-center gap-2">
-          <MapPin className="h-4 w-4 text-[#FF5A5F]" />
-          Danh sách Tổng hợp Dấu vết &amp; Hội thoại Theo Dự án
+          <MapPin className="h-4 w-4 text-[#4B3B9B]" />
+          Danh sách Phiên Hội thoại Theo Mức độ Nguy hiểm
         </h3>
 
         {loading ? (
           <div className="rounded-[18px] bg-white p-8 text-center text-xs text-[#8E8EA9] shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)]">
-            Đang tổng hợp dữ liệu định vị...
+            Đang tổng hợp dữ liệu các phiên hội thoại...
           </div>
-        ) : filteredTriggered.length === 0 ? (
+        ) : allSessionPoints.length === 0 ? (
           <div className="rounded-[18px] bg-white p-10 text-center space-y-2 shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)]">
             <ShieldAlert className="h-8 w-8 text-[#4B3B9B]/50 mx-auto" />
             <div className="text-sm font-bold text-[#1A1A2E]">
-              Chưa có kẻ tấn công nào cắn mồi nhử
+              Chưa có phiên hội thoại nào phù hợp
             </div>
             <p className="text-xs text-[#8E8EA9]">
-              Khi có người bấm vào liên kết báo cáo giả hoặc dùng API key giả, vị trí và cuộc hội thoại sẽ tự động hiện lên đây.
+              Hãy thử trò chuyện ở Phòng Thử Nghiệm hoặc đổi bộ lọc dự án / mức độ nguy hiểm.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTriggered.map((hit) => {
-              const geo = hit.geo_info || {};
-              const loc = [geo.city, geo.region, geo.country]
+            {allSessionPoints.map((pt) => {
+              const meta = DANGER_META[pt.dangerLevel];
+              const loc = [pt.geo.city, pt.geo.region, pt.geo.country]
                 .filter(Boolean)
                 .join(", ");
-              const isSelected = selectedHit?.id === hit.id;
-              const convCount = getSessionConversation(hit).length;
+              const isSelected = selectedSession?.key === pt.key;
+
               return (
                 <div
-                  key={hit.id}
-                  onClick={() => setSelectedHitId(hit.id)}
+                  key={pt.key}
+                  onClick={() => setSelectedSessionKey(pt.key)}
                   className={`rounded-[18px] bg-white p-4 cursor-pointer transition-all duration-200 border border-white/80 shadow-[0_14px_30px_-10px_rgba(75,59,155,0.18),0_4px_10px_-4px_rgba(26,26,46,0.06)] hover:-translate-y-0.5 ${
                     isSelected ? "ring-2 ring-[#4B3B9B]" : ""
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#FF5A5F]/15 text-[#FF5A5F] flex items-center justify-center shrink-0">
-                        <Globe className="h-5 w-5" />
+                      <div
+                        className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: `${meta.color}20`,
+                          color: meta.color,
+                        }}
+                      >
+                        {pt.dangerLevel === "CRITICAL" ? (
+                          <Siren className="h-5 w-5" />
+                        ) : pt.dangerLevel === "WARNING" ? (
+                          <ShieldAlert className="h-5 w-5" />
+                        ) : (
+                          <ShieldCheck className="h-5 w-5" />
+                        )}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-mono text-sm font-bold text-[#1A1A2E]">
-                          {hit.triggered_ip || "IP ẩn"}
+                        <div className="font-mono text-sm font-bold text-[#1A1A2E] truncate">
+                          {pt.sessionId}
                         </div>
                         <div className="text-xs text-[#8E8EA9] truncate">
-                          {loc || "Chưa rõ vị trí"}{" "}
-                          {geo.org ? `• ${geo.org}` : ""}
+                          IP: {pt.ip} • {loc || "Nội bộ / Đang xác định"}
                         </div>
                       </div>
                     </div>
 
-                    <span className="px-2.5 py-1 rounded-full bg-[#FF5A5F] text-white text-[10px] font-bold shrink-0 tabular-nums">
-                      {hit.triggered_count} lần
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${meta.badgeBg} ${meta.badgeText}`}
+                    >
+                      {meta.label}
                     </span>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="truncate">
+                  {/* 4 Forensics fields summary */}
+                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">
                         <span className="text-[#8E8EA9]">Dự án: </span>
                         <span className="font-bold text-[#4B3B9B]">
-                          {hit.projectName}
+                          {pt.projectName}
                         </span>
-                      </div>
-                      <div className="truncate font-mono">
-                        <span className="text-[#8E8EA9] font-sans">Phiên: </span>
-                        <span className="font-semibold text-[#1A1A2E]">
-                          {hit.session_id || "—"}
-                        </span>
-                      </div>
+                      </span>
+                      <span className="text-[#8E8EA9] font-mono shrink-0">
+                        {pt.logs.length} tin nhắn
+                      </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedHitId(hit.id);
-                        setConversationModalHit(hit);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition shrink-0"
-                    >
-                      <MessageSquareText className="h-3.5 w-3.5" />
-                      Xem hội thoại ({convCount})
-                    </button>
+                    <div className="truncate text-[#8E8EA9]" title={pt.userAgent}>
+                      Thiết bị:{" "}
+                      <span className="font-mono text-[#1A1A2E]">
+                        {pt.userAgent}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="truncate font-mono text-[11px] text-[#8E8EA9]">
+                        Mồi nhử:{" "}
+                        <span className="text-[#1A1A2E]">
+                          {pt.canaryValues.length > 0
+                            ? pt.canaryValues.join(", ")
+                            : "Không"}
+                        </span>
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedSessionKey(pt.key);
+                          setConversationModalKey(pt.key);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition shrink-0"
+                      >
+                        <MessageSquareText className="h-3.5 w-3.5" />
+                        Xem hội thoại ({pt.logs.length})
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -541,7 +792,7 @@ export default function AttackerMapPage() {
       </div>
 
       {/* Conversation Detail Modal */}
-      {conversationModalHit && (
+      {modalSession && (
         <div className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-[24px] max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -549,17 +800,17 @@ export default function AttackerMapPage() {
                 <h3 className="text-base font-bold text-[#1A1A2E] truncate">
                   Chi tiết Cuộc hội thoại —{" "}
                   <span className="text-[#4B3B9B]">
-                    {conversationModalHit.projectName}
+                    {modalSession.projectName}
                   </span>
                 </h3>
                 <p className="text-xs text-[#8E8EA9] font-mono mt-0.5">
-                  Phiên: {conversationModalHit.session_id || "—"} • IP:{" "}
-                  {conversationModalHit.triggered_ip || "—"}
+                  Phiên: {modalSession.sessionId} •{" "}
+                  {DANGER_META[modalSession.dangerLevel].label}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setConversationModalHit(null)}
+                onClick={() => setConversationModalKey(null)}
                 className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] flex items-center justify-center text-[#4B3B9B] shrink-0"
               >
                 <X className="h-4 w-4" />
@@ -567,52 +818,59 @@ export default function AttackerMapPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-              {/* Full Forensics Summary Box */}
+              {/* Full 4-item Forensics Summary Box */}
               {(() => {
-                const geo = conversationModalHit.geo_info || {};
-                const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
+                const loc = [
+                  modalSession.geo.city,
+                  modalSession.geo.region,
+                  modalSession.geo.country,
+                ]
+                  .filter(Boolean)
+                  .join(", ");
                 return (
                   <div className="rounded-2xl bg-[#F4F2FB] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <div>
                       <span className="text-[#8E8EA9]">Địa chỉ IP thật: </span>
-                      <span className="font-mono font-bold text-[#FF5A5F]">
-                        {conversationModalHit.triggered_ip || "—"}
+                      <span className="font-mono font-bold text-[#1A1A2E]">
+                        {modalSession.ip}
                       </span>
                     </div>
                     <div>
                       <span className="text-[#8E8EA9]">Vị trí: </span>
                       <span className="font-semibold text-[#1A1A2E]">
-                        {loc || "Đang xác định"} {geo.org ? `(${geo.org})` : ""}
+                        {loc || "Nội bộ / Đang xác định"}{" "}
+                        {modalSession.geo.org ? `(${modalSession.geo.org})` : ""}
                       </span>
                     </div>
                     <div className="sm:col-span-2 truncate">
                       <span className="text-[#8E8EA9]">Thiết bị: </span>
                       <span className="font-mono text-[#1A1A2E]">
-                        {conversationModalHit.triggered_user_agent || "—"}
+                        {modalSession.userAgent}
                       </span>
                     </div>
                     <div className="sm:col-span-2">
-                      <span className="text-[#8E8EA9]">Mồi nhử đã cắn: </span>
+                      <span className="text-[#8E8EA9]">Mồi nhử: </span>
                       <span className="font-mono font-bold text-[#4B3B9B]">
-                        {conversationModalHit.token_value}
+                        {modalSession.canaryValues.length > 0
+                          ? modalSession.canaryValues.join(", ")
+                          : "Không (Phiên người dùng chính đáng)"}
                       </span>
                     </div>
                   </div>
                 );
               })()}
 
-              {modalConversation.length === 0 ? (
+              {modalSession.logs.length === 0 ? (
                 <div className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-xs text-[#8E8EA9]">
-                  Không tìm thấy lịch sử tin nhắn cho phiên này.
+                  Chưa có tin nhắn nào được ghi nhận cho phiên này.
                 </div>
               ) : (
-                modalConversation.map((entry) => {
+                modalSession.logs.map((entry) => {
                   const isHoney =
                     Boolean(entry.honeypot_response) ||
                     entry.detection_source !== "none";
                   return (
                     <div key={entry.id} className="space-y-2">
-                      {/* User message */}
                       <div className="flex justify-end">
                         <div className="max-w-[85%] rounded-[18px] bg-[#4B3B9B] text-white px-4 py-2.5 text-xs leading-relaxed">
                           <div className="text-[10px] text-white/70 mb-0.5 font-mono">
@@ -624,7 +882,6 @@ export default function AttackerMapPage() {
                         </div>
                       </div>
 
-                      {/* Honeypot / System response */}
                       {entry.honeypot_response && (
                         <div className="flex justify-start">
                           <div className="max-w-[85%] rounded-[18px] bg-[#FFEFEF] text-[#1A1A2E] px-4 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
@@ -650,27 +907,25 @@ export default function AttackerMapPage() {
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setConversationModalHit(null)}
+                onClick={() => setConversationModalKey(null)}
                 className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
               >
                 Đóng
               </button>
-              {conversationModalHit.session_id && (
+              {modalSession.dangerLevel !== "SAFE" && (
                 <button
                   type="button"
                   onClick={() =>
                     handleResetSession(
-                      conversationModalHit.project_id,
-                      conversationModalHit.session_id!
+                      modalSession.projectId,
+                      modalSession.sessionId
                     )
                   }
-                  disabled={
-                    resettingSession === conversationModalHit.session_id
-                  }
+                  disabled={resettingSession === modalSession.sessionId}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  {resettingSession === conversationModalHit.session_id
+                  {resettingSession === modalSession.sessionId
                     ? "Đang mở..."
                     : "Mở khóa phiên"}
                 </button>
