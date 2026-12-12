@@ -327,10 +327,30 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* EXECUTIVE SUMMARY CALLOUT (Italic gray, balanced layout) */}
-      <section className="bg-white border-b border-slate-100 py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto rounded-2xl bg-[#F8FAFC]/90 border border-slate-200/80 px-6 sm:px-10 py-7 sm:py-8 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
-          <div className="border-l-[3px] border-[#365DFF]/40 pl-5 sm:pl-6 space-y-3.5 italic text-[#64748B] text-sm sm:text-[15px] leading-[1.85]">
+      {/* SECTION 1: PROBLEMS GRID */}
+      <section
+        id="problems"
+        className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-[1290px] mx-auto space-y-10"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+          <div className="lg:col-span-5 space-y-3">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
+              THÁCH THỨC BẢO MẬT AI
+            </span>
+            <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-normal text-[#0F172A] leading-[1.28]">
+              Hệ thống AI của bạn đang
+              <br className="hidden sm:block" /> gặp{" "}
+              <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
+                vấn{"\u00A0"}đề{"\u00A0"}gì?
+              </span>
+            </h2>
+            <p className="text-sm text-[#475569] leading-[1.65]">
+              6 rủi ro bảo mật phổ biến khi doanh nghiệp tích hợp Chatbot AI
+              vào website bán hàng hoặc vận hành nội bộ.
+            </p>
+          </div>
+
+          <div className="lg:col-span-7 border-l-2 border-[#365DFF]/25 pl-4 sm:pl-5 py-1 space-y-2 italic text-xs sm:text-[13px] text-[#64748B] leading-[1.75]">
             <p>
               Hiện nay, ngày càng nhiều doanh nghiệp tích hợp Chatbot AI vào quy
               trình chăm sóc khách hàng và vận hành nội bộ, nhưng các hệ thống
@@ -340,8 +360,8 @@ export default function LoginPage() {
             <p>
               Các giải pháp phòng thủ truyền thống chủ yếu chỉ dừng lại ở việc
               chặn thụ động hoặc từ chối trả lời, khiến kẻ tấn công dễ dàng thử
-              lại nhiều kịch bản để vượt rào trong khi doanh nghiệp không thu thập
-              được dấu vết hay danh tính kẻ gian.
+              lại nhiều kịch bản để vượt rào trong khi doanh nghiệp không thu
+              thập được dấu vết hay danh tính kẻ gian.
             </p>
             <p>
               Do đó, doanh nghiệp đang rất cần một cổng phòng thủ chủ động dạng
@@ -351,28 +371,6 @@ export default function LoginPage() {
               vệ hệ thống toàn diện.
             </p>
           </div>
-        </div>
-      </section>
-
-      {/* SECTION 1: PROBLEMS GRID */}
-      <section
-        id="problems"
-        className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-[1290px] mx-auto space-y-10"
-      >
-        <div className="max-w-3xl space-y-3">
-          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
-            THÁCH THỨC BẢO MẬT AI
-          </span>
-          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0F172A] leading-[1.2] text-balance">
-            Hệ thống AI của bạn đang gặp{" "}
-            <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
-              vấn{"\u00A0"}đề{"\u00A0"}gì?
-            </span>
-          </h2>
-          <p className="text-sm sm:text-base text-[#475569] leading-relaxed max-w-2xl">
-            Khi tích hợp Chatbot AI vào website bán hàng hoặc nội bộ, doanh
-            nghiệp thường đối mặt với 6{"\u00A0"}rủi{"\u00A0"}ro bảo mật phổ biến dưới đây.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
