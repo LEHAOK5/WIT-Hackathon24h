@@ -27,6 +27,18 @@ app.include_router(canary.router)
 app.include_router(admin.router)
 
 
+@app.get("/", tags=["system"])
+async def root() -> dict:
+    """Return service landing metadata for the WIT-Gate API Gateway."""
+    return {
+        "service": settings.app_name,
+        "status": "online",
+        "docs": "/docs",
+        "health": "/health",
+        "proxy_endpoint": "/v1/chat/completions",
+    }
+
+
 @app.get("/health", tags=["system"])
 async def health_check() -> dict:
     """Return service health and configuration readiness status."""
