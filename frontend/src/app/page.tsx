@@ -18,12 +18,13 @@ import {
   X,
 } from "lucide-react";
 import {
+  clearAllBannedDevices,
   fetchBannedDevices,
   fetchProjectCanaries,
   fetchProjectLogs,
   fetchSessionTimeline,
   resetSession,
-  unbanDevice,
+  unbanDeviceById,
 } from "@/lib/api";
 import {
   AttackLog,
@@ -217,6 +218,8 @@ function CommandCenterInner() {
   const [canaries, setCanaries] = useState<CanaryToken[]>([]);
   const [bannedDevices, setBannedDevices] = useState<BannedDevice[]>([]);
   const [unbanningDevice, setUnbanningDevice] = useState<string | null>(null);
+  const [clearingAllBans, setClearingAllBans] = useState(false);
+  const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [resettingSession, setResettingSession] = useState<string | null>(null);
   const [resetFeedback, setResetFeedback] = useState<string | null>(null);
@@ -338,15 +341,13 @@ function CommandCenterInner() {
     }
   };
 
-  const handleUnbanDevice = async (deviceId: string) => {
+  const handleUnbanDevice = async (banId: string) => {
     if (!selectedProjectId) return;
-    setUnbanningDevice(deviceId);
+    setUnbanningDevice(banId);
     setResetFeedback(null);
     try {
-      await unbanDevice(selectedProjectId, deviceId);
-      setResetFeedback(
-        `Đã gỡ khóa thiết bị "${deviceId}" — thiết bị có thể truy cập lại bình thường.`
-      );
+      await unbanDeviceById(banId);
+      setResetFeedback("Đã mở khóa thiết bị thành công");
       await loadTelemetry(selectedProjectId);
     } catch (err) {
       setTelemetryError(
@@ -354,6 +355,26 @@ function CommandCenterInner() {
       );
     } finally {
       setUnbanningDevice(null);
+    }
+  };
+
+  const handleClearAllBans = async () => {
+    if (!selectedProjectId) return;
+    setClearingAllBans(true);
+    setResetFeedback(null);
+    try {
+      const res = await clearAllBannedDevices(selectedProjectId);
+      setConfirmClearAllOpen(false);
+      setResetFeedback(
+        `Đã mở khóa toàn bộ ${res.cleared_count} thiết bị thành công`
+      );
+      await loadTelemetry(selectedProjectId);
+    } catch (err) {
+      setTelemetryError(
+        err instanceof Error ? err.message : "Mở khóa tất cả thiết bị thất bại"
+      );
+    } finally {
+      setClearingAllBans(false);
     }
   };
 
@@ -1131,23 +1152,35 @@ function CommandCenterInner() {
 
           {/* Banned Devices Management Table */}
           <div id="banned-devices" className="space-y-3 pt-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#FF5A5F]/15 text-[#FF5A5F] flex items-center justify-center">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-[#1A1A2E]">
-                    Thiết bị đã bị khóa (Banned Devices)
+                    Danh sách Thiết bị bị khóa (Banned Devices)
                   </h3>
                   <p className="text-xs text-[#8E8EA9]">
                     Các thiết bị &amp; IP bị chặn vĩnh viễn ở Giai đoạn 3 hoặc khi kích hoạt mồi nhử Canary
                   </p>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums shrink-0">
-                {bannedDevices.length} thiết bị bị khóa
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="px-3 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums">
+                  {bannedDevices.length} thiết bị bị khóa
+                </span>
+                {bannedDevices.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAllOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition"
+                  >
+                    <Unlock className="h-3.5 w-3.5" />
+                    Mở khóa tất cả
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
@@ -1161,10 +1194,10 @@ function CommandCenterInner() {
                     <thead>
                       <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
                         <th className="py-3.5 px-4">Device ID</th>
-                        <th className="py-3.5 px-4">IP thật</th>
+                        <th className="py-3.5 px-4">Địa chỉ IP</th>
                         <th className="py-3.5 px-4">Lý do khóa</th>
                         <th className="py-3.5 px-4">Thời gian khóa</th>
-                        <th className="py-3.5 px-4 text-right">Thao tác</th>
+                        <th className="py-3.5 px-4 text-right">Hành động</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F4F2FB] text-xs">
@@ -1201,14 +1234,14 @@ function CommandCenterInner() {
                             <td className="py-3.5 px-4 text-right">
                               <button
                                 type="button"
-                                onClick={() => handleUnbanDevice(dev.device_id)}
-                                disabled={unbanningDevice === dev.device_id}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                                onClick={() => handleUnbanDevice(dev.id)}
+                                disabled={unbanningDevice === dev.id}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition disabled:opacity-50"
                               >
                                 <Unlock className="h-3.5 w-3.5" />
-                                {unbanningDevice === dev.device_id
-                                  ? "Đang gỡ..."
-                                  : "Gỡ khóa (Unban)"}
+                                {unbanningDevice === dev.id
+                                  ? "Đang mở..."
+                                  : "Mở khóa (Unban)"}
                               </button>
                             </td>
                           </tr>
@@ -1218,6 +1251,152 @@ function CommandCenterInner() {
                   </table>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: THIẾT BỊ BỊ KHÓA (DEDICATED VIEW) */}
+      {activeTab === "banned" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-[#1A1A2E]">
+                Danh sách Thiết bị bị khóa (Banned Devices)
+              </h2>
+              <p className="text-xs text-[#8E8EA9] mt-0.5">
+                Quản lý &amp; mở khóa tức thì các thiết bị / IP đang bị chặn bởi WIT-Gate (xóa cả khóa Redis lẫn Supabase)
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-3 py-1.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums">
+                {bannedDevices.length} thiết bị bị khóa
+              </span>
+              {bannedDevices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearAllOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  Mở khóa tất cả
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+            {bannedDevices.length === 0 ? (
+              <div className="p-10 text-center text-sm text-[#8E8EA9]">
+                Chưa có thiết bị nào bị khóa trong dự án này.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                      <th className="py-3.5 px-4">Device ID</th>
+                      <th className="py-3.5 px-4">Địa chỉ IP</th>
+                      <th className="py-3.5 px-4">Lý do khóa</th>
+                      <th className="py-3.5 px-4">Thời gian khóa</th>
+                      <th className="py-3.5 px-4 text-right">Hành động</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                    {bannedDevices.map((dev) => {
+                      const d = new Date(dev.banned_at);
+                      const bannedTime = `${d.toLocaleTimeString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false,
+                      })} ${d.toLocaleDateString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      })}`;
+                      return (
+                        <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                            {dev.device_id}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
+                            {dev.ip_address}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className="px-2.5 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] font-mono text-[11px] font-bold">
+                              {dev.reason || "AUTO_BAN"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                            {bannedTime}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleUnbanDevice(dev.id)}
+                              disabled={unbanningDevice === dev.id}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition disabled:opacity-50"
+                            >
+                              <Unlock className="h-3.5 w-3.5" />
+                              {unbanningDevice === dev.id
+                                ? "Đang mở..."
+                                : "Mở khóa (Unban)"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Clear All Banned Devices Modal */}
+      {confirmClearAllOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !clearingAllBans && setConfirmClearAllOpen(false)}
+        >
+          <div
+            className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#2ECC71]/15 text-[#2ECC71] flex items-center justify-center shrink-0">
+                <Unlock className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#1A1A2E]">
+                  Xác nhận mở khóa tất cả thiết bị?
+                </h3>
+                <p className="text-xs text-[#8E8EA9]">
+                  Toàn bộ {bannedDevices.length} thiết bị và IP đang bị khóa trong dự án này sẽ được gỡ khỏi Redis và Supabase ngay lập tức.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={clearingAllBans}
+                onClick={() => setConfirmClearAllOpen(false)}
+                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={clearingAllBans}
+                onClick={handleClearAllBans}
+                className="px-4 py-2 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                {clearingAllBans ? "Đang mở khóa..." : "Xác nhận mở khóa tất cả"}
+              </button>
             </div>
           </div>
         </div>
@@ -1385,23 +1564,35 @@ function CommandCenterInner() {
 
           {/* Banned Devices Management Table */}
           <div id="banned-devices" className="space-y-3 pt-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#FF5A5F]/15 text-[#FF5A5F] flex items-center justify-center">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-[#1A1A2E]">
-                    Thiết bị đã bị khóa (Banned Devices)
+                    Danh sách Thiết bị bị khóa (Banned Devices)
                   </h3>
                   <p className="text-xs text-[#8E8EA9]">
                     Các thiết bị &amp; IP bị chặn vĩnh viễn ở Giai đoạn 3 hoặc khi kích hoạt mồi nhử Canary
                   </p>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums shrink-0">
-                {bannedDevices.length} thiết bị bị khóa
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="px-3 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums">
+                  {bannedDevices.length} thiết bị bị khóa
+                </span>
+                {bannedDevices.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAllOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition"
+                  >
+                    <Unlock className="h-3.5 w-3.5" />
+                    Mở khóa tất cả
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
@@ -1415,10 +1606,10 @@ function CommandCenterInner() {
                     <thead>
                       <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
                         <th className="py-3.5 px-4">Device ID</th>
-                        <th className="py-3.5 px-4">IP thật</th>
+                        <th className="py-3.5 px-4">Địa chỉ IP</th>
                         <th className="py-3.5 px-4">Lý do khóa</th>
                         <th className="py-3.5 px-4">Thời gian khóa</th>
-                        <th className="py-3.5 px-4 text-right">Thao tác</th>
+                        <th className="py-3.5 px-4 text-right">Hành động</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F4F2FB] text-xs">
@@ -1455,14 +1646,14 @@ function CommandCenterInner() {
                             <td className="py-3.5 px-4 text-right">
                               <button
                                 type="button"
-                                onClick={() => handleUnbanDevice(dev.device_id)}
-                                disabled={unbanningDevice === dev.device_id}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                                onClick={() => handleUnbanDevice(dev.id)}
+                                disabled={unbanningDevice === dev.id}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition disabled:opacity-50"
                               >
                                 <Unlock className="h-3.5 w-3.5" />
-                                {unbanningDevice === dev.device_id
-                                  ? "Đang gỡ..."
-                                  : "Gỡ khóa (Unban)"}
+                                {unbanningDevice === dev.id
+                                  ? "Đang mở..."
+                                  : "Mở khóa (Unban)"}
                               </button>
                             </td>
                           </tr>
@@ -1472,6 +1663,152 @@ function CommandCenterInner() {
                   </table>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: THIẾT BỊ BỊ KHÓA (DEDICATED VIEW) */}
+      {activeTab === "banned" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-[#1A1A2E]">
+                Danh sách Thiết bị bị khóa (Banned Devices)
+              </h2>
+              <p className="text-xs text-[#8E8EA9] mt-0.5">
+                Quản lý &amp; mở khóa tức thì các thiết bị / IP đang bị chặn bởi WIT-Gate (xóa cả khóa Redis lẫn Supabase)
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-3 py-1.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums">
+                {bannedDevices.length} thiết bị bị khóa
+              </span>
+              {bannedDevices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearAllOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  Mở khóa tất cả
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+            {bannedDevices.length === 0 ? (
+              <div className="p-10 text-center text-sm text-[#8E8EA9]">
+                Chưa có thiết bị nào bị khóa trong dự án này.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                      <th className="py-3.5 px-4">Device ID</th>
+                      <th className="py-3.5 px-4">Địa chỉ IP</th>
+                      <th className="py-3.5 px-4">Lý do khóa</th>
+                      <th className="py-3.5 px-4">Thời gian khóa</th>
+                      <th className="py-3.5 px-4 text-right">Hành động</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                    {bannedDevices.map((dev) => {
+                      const d = new Date(dev.banned_at);
+                      const bannedTime = `${d.toLocaleTimeString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false,
+                      })} ${d.toLocaleDateString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      })}`;
+                      return (
+                        <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                            {dev.device_id}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
+                            {dev.ip_address}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className="px-2.5 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] font-mono text-[11px] font-bold">
+                              {dev.reason || "AUTO_BAN"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                            {bannedTime}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleUnbanDevice(dev.id)}
+                              disabled={unbanningDevice === dev.id}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold shadow-sm transition disabled:opacity-50"
+                            >
+                              <Unlock className="h-3.5 w-3.5" />
+                              {unbanningDevice === dev.id
+                                ? "Đang mở..."
+                                : "Mở khóa (Unban)"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Clear All Banned Devices Modal */}
+      {confirmClearAllOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1A1A2E]/45 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !clearingAllBans && setConfirmClearAllOpen(false)}
+        >
+          <div
+            className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#2ECC71]/15 text-[#2ECC71] flex items-center justify-center shrink-0">
+                <Unlock className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#1A1A2E]">
+                  Xác nhận mở khóa tất cả thiết bị?
+                </h3>
+                <p className="text-xs text-[#8E8EA9]">
+                  Toàn bộ {bannedDevices.length} thiết bị và IP đang bị khóa trong dự án này sẽ được gỡ khỏi Redis và Supabase ngay lập tức.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={clearingAllBans}
+                onClick={() => setConfirmClearAllOpen(false)}
+                className="px-4 py-2 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B]"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={clearingAllBans}
+                onClick={handleClearAllBans}
+                className="px-4 py-2 rounded-full bg-[#2ECC71] hover:bg-[#25b862] text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                {clearingAllBans ? "Đang mở khóa..." : "Xác nhận mở khóa tất cả"}
+              </button>
             </div>
           </div>
         </div>

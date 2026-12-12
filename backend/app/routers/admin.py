@@ -9,9 +9,12 @@ from pydantic import BaseModel, Field
 from app.alerts import send_telegram_message
 from app.config import get_settings
 from app.database import (
+    build_ban_device_key,
+    build_ban_ip_key,
     clear_attack_stage,
     clear_device_block,
     clear_sticky_trap,
+    get_redis_client,
     get_supabase_client,
     unban_device_and_ip,
 )
@@ -325,6 +328,27 @@ async def mark_notification_read(notification_id: str) -> dict[str, Any]:
         ) from exc
 
 
+@router.get("/banned-devices")
+async def list_all_banned_devices(
+    project_id: str | None = None,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """List banned devices/IPs, optionally filtered by project_id, newest first."""
+    try:
+        supabase = get_supabase_client()
+        q = supabase.table("banned_devices").select("*")
+        if project_id:
+            q = q.eq("project_id", project_id)
+        result = q.order("banned_at", desc=True).limit(max(1, min(limit, 500))).execute()
+        return {"banned_devices": result.data or []}
+    except Exception as exc:
+        logger.error("Failed to fetch banned_devices: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch banned devices.",
+        ) from exc
+
+
 @router.get("/banned-devices/{project_id}")
 async def list_banned_devices(project_id: str, limit: int = 100) -> dict[str, Any]:
     """List permanently banned devices/IPs for a project."""
@@ -344,6 +368,106 @@ async def list_banned_devices(project_id: str, limit: int = 100) -> dict[str, An
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch banned devices.",
+        ) from exc
+
+
+@router.delete("/banned-devices/clear-all")
+async def clear_all_banned_devices(project_id: str | None = None) -> dict[str, Any]:
+    """Unban ALL devices & IPs from both Redis and Supabase `banned_devices`."""
+    try:
+        supabase = get_supabase_client()
+        redis = get_redis_client()
+        q = supabase.table("banned_devices").select("*")
+        if project_id:
+            q = q.eq("project_id", project_id)
+        rows = q.execute().data or []
+
+        deleted_keys = 0
+        for r in rows:
+            dev_id = str(r.get("device_id") or "").strip()
+            ip_addr = str(r.get("ip_address") or "").strip()
+            proj_id = str(r.get("project_id") or "").strip()
+            ua = str(r.get("user_agent") or "")
+            if dev_id:
+                deleted_keys += int(redis.delete(build_ban_device_key(dev_id)) or 0)
+            if ip_addr and ip_addr not in ("unknown", "127.0.0.1", "::1"):
+                deleted_keys += int(redis.delete(build_ban_ip_key(ip_addr)) or 0)
+            if proj_id:
+                try:
+                    deleted_keys += clear_device_block(proj_id, ip_addr, ua, dev_id or None)
+                except Exception:
+                    pass
+
+        del_q = supabase.table("banned_devices").delete()
+        if project_id:
+            del_q = del_q.eq("project_id", project_id)
+        else:
+            del_q = del_q.neq("id", "00000000-0000-0000-0000-000000000000")
+        del_q.execute()
+
+        return {
+            "status": "cleared_all",
+            "cleared_count": len(rows),
+            "deleted_keys": deleted_keys,
+        }
+    except Exception as exc:
+        logger.error("Failed to clear all banned devices: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to clear all banned devices.",
+        ) from exc
+
+
+@router.delete("/banned-devices/{ban_id}")
+async def unban_device_by_id(ban_id: str) -> dict[str, Any]:
+    """Unban a single device by banned_devices.id, deleting both device & IP Redis keys."""
+    try:
+        supabase = get_supabase_client()
+        redis = get_redis_client()
+        res = (
+            supabase.table("banned_devices")
+            .select("*")
+            .eq("id", ban_id)
+            .limit(1)
+            .execute()
+        )
+        if not res.data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Banned device record not found.",
+            )
+        row = res.data[0]
+        dev_id = str(row.get("device_id") or "").strip()
+        ip_addr = str(row.get("ip_address") or "").strip()
+        proj_id = str(row.get("project_id") or "").strip()
+        ua = str(row.get("user_agent") or "")
+
+        deleted_keys = 0
+        if dev_id:
+            deleted_keys += int(redis.delete(build_ban_device_key(dev_id)) or 0)
+        if ip_addr and ip_addr not in ("unknown", "127.0.0.1", "::1"):
+            deleted_keys += int(redis.delete(build_ban_ip_key(ip_addr)) or 0)
+        if proj_id:
+            try:
+                deleted_keys += clear_device_block(proj_id, ip_addr, ua, dev_id or None)
+            except Exception:
+                pass
+
+        supabase.table("banned_devices").delete().eq("id", ban_id).execute()
+        return {
+            "status": "unbanned",
+            "id": ban_id,
+            "device_id": dev_id,
+            "ip_address": ip_addr,
+            "deleted_keys": deleted_keys,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to unban device %s: %s", ban_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to unban device.",
         ) from exc
 
 

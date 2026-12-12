@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Globe,
   LayoutGrid,
+  Lock,
   MapPin,
   Radar,
   Search,
@@ -114,6 +115,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       label: "Mồi nhử Canary",
       icon: Radar,
       active: pathname === "/" && currentTab === "canaries",
+    },
+    {
+      href: "/?tab=banned",
+      label: "Thiết bị bị khóa",
+      icon: Lock,
+      active: pathname === "/" && currentTab === "banned",
     },
     {
       href: "/map",

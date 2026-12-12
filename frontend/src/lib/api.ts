@@ -243,22 +243,30 @@ export async function fetchDeviceStatus(
 }
 
 export async function fetchBannedDevices(
-  projectId: string
+  projectId?: string
 ): Promise<BannedDevice[]> {
+  const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
   const data = await requestJson<{ banned_devices: BannedDevice[] }>(
-    `/admin/banned-devices/${encodeURIComponent(projectId)}`
+    `/admin/banned-devices${qs}`
   );
   return data.banned_devices;
 }
 
-export async function unbanDevice(
-  projectId: string,
-  deviceId: string
-): Promise<{ status: string; deleted_keys: number }> {
-  return requestJson<{ status: string; deleted_keys: number }>(
-    `/admin/banned-devices/${encodeURIComponent(projectId)}/${encodeURIComponent(
-      deviceId
-    )}`,
+export async function unbanDeviceById(
+  banId: string
+): Promise<{ status: string; device_id: string; ip_address: string }> {
+  return requestJson<{ status: string; device_id: string; ip_address: string }>(
+    `/admin/banned-devices/${encodeURIComponent(banId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function clearAllBannedDevices(
+  projectId?: string
+): Promise<{ status: string; cleared_count: number }> {
+  const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+  return requestJson<{ status: string; cleared_count: number }>(
+    `/admin/banned-devices/clear-all${qs}`,
     { method: "DELETE" }
   );
 }
