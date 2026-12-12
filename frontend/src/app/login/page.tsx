@@ -161,10 +161,12 @@ export default function LoginPage() {
       {/* Top Clean Header (WebCongNghe style) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-[1290px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
-          <Link href="/login" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#1d87d1] text-white flex items-center justify-center shadow-sm">
-              <Shield className="h-5 w-5" />
-            </div>
+          <Link href="/login" className="flex items-center gap-3 group">
+            <img
+              src="/wit-gate-logo.png"
+              alt="WIT-Gate Logo"
+              className="w-11 h-11 object-contain shrink-0 drop-shadow-sm group-hover:scale-105 transition-transform"
+            />
             <div>
               <div className="text-lg font-extrabold tracking-tight text-[#0F172A] leading-none">
                 WIT-Gate
@@ -548,7 +550,11 @@ export default function LoginPage() {
       <footer className="border-t border-slate-200 bg-[#F8FAFC] py-10 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1290px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
           <div className="flex items-center gap-2.5 font-bold text-[#0F172A]">
-            <Shield className="h-4 w-4 text-[#1d87d1]" />
+            <img
+              src="/wit-gate-logo.png"
+              alt="WIT-Gate Logo"
+              className="w-6 h-6 object-contain shrink-0"
+            />
             <span>WIT-Gate — Nền tảng Bảo vệ AI &amp; Active Honeypot</span>
           </div>
           <div className="flex items-center gap-6">

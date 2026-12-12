@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Github, Globe, Mail, Shield } from "lucide-react";
+import { ArrowRight, Github, Globe, Mail } from "lucide-react";
 
 const FOOTER_COLUMNS = [
   {
@@ -103,9 +103,11 @@ export function FinalCtaAndFooter() {
             {/* Brand Column (2 cols on lg) */}
             <div className="col-span-2 space-y-4">
               <Link href="/" className="inline-flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#365DFF] to-[#29B6F6] text-white flex items-center justify-center">
-                  <Shield className="h-4 w-4" />
-                </div>
+                <img
+                  src="/wit-gate-logo.png"
+                  alt="WIT-Gate Logo"
+                  className="w-9 h-9 object-contain shrink-0"
+                />
                 <span className="text-base font-extrabold text-[var(--color-text-heading)]">
                   WIT-Gate
                 </span>

@@ -223,9 +223,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             href="/"
             className="px-5 flex items-center gap-3 group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-              <Shield className="h-5 w-5" />
-            </div>
+            <img
+              src="/wit-gate-logo.png"
+              alt="WIT-Gate Logo"
+              className="w-10 h-10 object-contain shrink-0 drop-shadow-sm group-hover:scale-105 transition-transform"
+            />
             <div>
               <div className="text-base font-extrabold text-[#0F172A] tracking-tight leading-none">
                 WIT-Gate
@@ -312,9 +314,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Link
               href="/"
               title="Quay lại Trang chủ"
-              className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0"
+              className="lg:hidden w-9 h-9 flex items-center justify-center shrink-0"
             >
-              <Shield className="h-4 w-4" />
+              <img
+                src="/wit-gate-logo.png"
+                alt="WIT-Gate Logo"
+                className="w-9 h-9 object-contain"
+              />
             </Link>
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">

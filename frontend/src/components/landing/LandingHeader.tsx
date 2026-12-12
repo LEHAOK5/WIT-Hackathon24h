@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Lock, Menu, Moon, Shield, Sun, X } from "lucide-react";
+import { Lock, Menu, Moon, Sun, X } from "lucide-react";
 
 const NAV_LINKS = [
   { label: "Giải pháp", href: "#section-03" },
@@ -47,9 +47,11 @@ export function LandingHeader() {
           href="/"
           className="flex items-center gap-2.5 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] rounded-xl"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-            <Shield className="h-4 w-4" />
-          </div>
+          <img
+            src="/wit-gate-logo.png"
+            alt="WIT-Gate Logo"
+            className="w-10 h-10 object-contain shrink-0 drop-shadow-sm group-hover:scale-105 transition-transform"
+          />
           <div>
             <span className="text-base font-extrabold tracking-tight text-[var(--color-text-heading)] block leading-none">
               WIT-Gate
