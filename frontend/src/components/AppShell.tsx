@@ -213,9 +213,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F8FD] flex flex-col lg:flex-row">
-      {/* Left Sidebar (Clean White Corporate Tech) */}
-      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-64 bg-white border-r border-slate-200 flex-col justify-between py-5 shrink-0 z-30">
+    <div className="min-h-screen fintech-canvas-bg flex flex-col lg:flex-row">
+      {/* Left Sidebar (Frosted Ice-Blue Glass SaaS) */}
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-64 bg-white/80 backdrop-blur-xl border-r border-blue-100/80 flex-col justify-between py-5 shrink-0 z-30 shadow-[4px_0_24px_-12px_rgba(37,99,235,0.08)]">
         <div className="space-y-6">
           {/* Brand Logo */}
           <Link
@@ -295,8 +295,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Main Content + Right Canary Panel */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* Topbar (White translucent) */}
-        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Topbar (Frosted Glass) */}
+        <header className="sticky top-0 z-20 bg-white/75 backdrop-blur-xl border-b border-blue-100/80 px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-[#1565C0] to-[#29B6F6] text-white flex items-center justify-center shrink-0">
               <Shield className="h-4 w-4" />
@@ -343,7 +343,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Link
               href="/playground"
               title="Mở nhanh Phòng Thử Nghiệm"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#1565C0] to-[#29B6F6] text-white text-xs font-semibold shadow-[0_6px_16px_rgba(21,101,192,0.28)] hover:opacity-95 transition shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_20px_-4px_rgba(37,99,235,0.45)] transition shrink-0"
             >
               <FlaskConical className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Thử nghiệm</span>
