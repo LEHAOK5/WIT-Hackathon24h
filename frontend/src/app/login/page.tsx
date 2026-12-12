@@ -179,16 +179,16 @@ export default function LoginPage() {
           </Link>
 
           <nav className="hidden lg:flex items-center gap-8 text-[13px] font-semibold text-[#334155]">
-            <a href="#problems" className="hover:text-[#1d87d1] transition">
+            <a href="#problems" className="hover:text-[#365DFF] transition">
               Vấn đề AI
             </a>
-            <a href="#solutions" className="hover:text-[#1d87d1] transition">
+            <a href="#solutions" className="hover:text-[#365DFF] transition">
               Giải pháp
             </a>
-            <a href="#process" className="hover:text-[#1d87d1] transition">
+            <a href="#process" className="hover:text-[#365DFF] transition">
               Quy trình 4 bước
             </a>
-            <Link href="/admin" className="hover:text-[#1d87d1] transition">
+            <Link href="/admin" className="hover:text-[#365DFF] transition">
               Super Admin
             </Link>
           </nav>
@@ -196,16 +196,16 @@ export default function LoginPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/admin"
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0F172A] hover:border-[#1d87d1] hover:text-[#1d87d1] transition"
+              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-[#0F172A] hover:border-[#365DFF] hover:text-[#365DFF] transition"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock className="h-3.5 w-3.5 text-[#365DFF]" />
               Cổng Admin
             </Link>
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={signingIn || loadingAuth}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1d87d1] hover:bg-[#166fae] text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+              className="btn-cta-sheen inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#365DFF] hover:bg-[#2A4AD6] text-white text-xs font-bold shadow-[0_6px_18px_rgba(54,93,255,0.28)] transition disabled:opacity-50"
             >
               <span>
                 {signingIn ? "Đang kết nối..." : "Đăng nhập bằng Google"}
@@ -230,11 +230,14 @@ export default function LoginPage() {
               NỀN TẢNG BẢO MẬT AI CHO DOANH NGHIỆP
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-[-0.01em] text-[#0F172A] leading-[1.24]">
+            <h1 className="text-3xl sm:text-[38px] lg:text-[42px] font-extrabold tracking-normal text-[#0F172A] leading-[1.28]">
               Xây dựng hệ thống AI{" "}
-              <br className="hidden sm:block" />
               <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
-                an toàn trước mọi cuộc tấn công.
+                an{"\u00A0"}toàn
+              </span>
+              <br className="hidden sm:block" />{" "}
+              <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
+                trước mọi cuộc tấn công.
               </span>
             </h1>
 
@@ -377,27 +380,17 @@ export default function LoginPage() {
         className="bg-[#F8FAFC] border-y border-slate-200/70 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden"
       >
         <div className="max-w-[1290px] mx-auto space-y-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pl-0 sm:pl-4">
-            <div className="space-y-3 max-w-3xl">
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
-                GIẢI PHÁP TOÀN DIỆN CHO HỆ THỐNG AI
+          <div className="text-center max-w-3xl mx-auto space-y-3">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
+              GIẢI PHÁP TOÀN DIỆN CHO HỆ THỐNG AI
+            </span>
+            <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-normal text-[#0F172A] leading-[1.3]">
+              4 trụ cột bảo vệ trong
+              <br className="hidden sm:block" />{" "}
+              <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
+                một nền tảng thống{"\u00A0"}nhất
               </span>
-              <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-[-0.01em] text-[#0F172A] leading-[1.28]">
-                4 trụ cột bảo vệ trong
-                <br className="hidden sm:block" />{" "}
-                <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
-                  một nền tảng thống{"\u00A0"}nhất
-                </span>
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#365DFF] hover:text-[#2A4AD6] transition w-fit whitespace-nowrap"
-            >
-              <span>Đăng nhập để cấu hình ngay</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -447,9 +440,17 @@ export default function LoginPage() {
               })}
             </div>
 
-            {/* Right: Orbital AI Hub (Image 5 style) */}
-            <div className="lg:col-span-5">
+            {/* Right: Orbital AI Hub (Image 5 style) + Centered CTA */}
+            <div className="lg:col-span-5 flex flex-col items-center space-y-5">
               <OrbitalDefenseHub />
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                className="btn-cta-sheen inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EEF2FF] hover:bg-[#365DFF] text-[#365DFF] hover:text-white border border-[#365DFF]/20 text-xs sm:text-sm font-bold transition shadow-sm"
+              >
+                <span>Đăng nhập để cấu hình ngay</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </div>

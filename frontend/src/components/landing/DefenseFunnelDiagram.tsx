@@ -8,6 +8,7 @@ import {
   Code2,
   Database,
   Globe,
+  Info,
   Lock,
   Radar,
   ShieldAlert,
@@ -18,7 +19,9 @@ import {
 
 interface CylinderStage {
   id: number;
+  stepLabel: string;
   title: string;
+  explanation: string;
   tags: string[];
   cx: number;
   yTop: number;
@@ -32,40 +35,52 @@ const CX = 250;
 const STAGES: CylinderStage[] = [
   {
     id: 1,
+    stepLabel: "Bước 1 / 4",
     title: "1. AI Context Assessment",
+    explanation:
+      "Đọc toàn bộ lịch sử hội thoại theo ngữ cảnh để chấm điểm rủi ro 0–100, phân biệt chính xác khách hàng thật và kẻ tấn công (độ trễ < 15ms).",
     tags: ["Reverse Proxy", "Semantic Risk 0–100", "Gemini 2.5"],
     cx: CX,
     yTop: 120,
-    height: 58,
+    height: 48,
     rx: 162,
     ry: 11,
   },
   {
     id: 2,
+    stepLabel: "Bước 2 / 4",
     title: "2. Multi-Stage Honeypot",
+    explanation:
+      "Chuyển hướng mượt sang AI đóng thế 3 tầng: từ chối khéo ở tầng 1, tung dữ liệu giả ở tầng 2 và khóa phiên 24h ở tầng 3.",
     tags: ["Từ chối khéo", "Tạo mồi nhử", "Khóa phiên 24h"],
     cx: CX,
-    yTop: 204,
+    yTop: 196,
     height: 46,
     rx: 145,
     ry: 10,
   },
   {
     id: 3,
+    stepLabel: "Bước 3 / 4",
     title: "3. Canary Forensics",
+    explanation:
+      "Nhúng HTML/CSV/JSON Beacon & Honey API Key vào tệp mồi. Khi kẻ tấn công mở tệp, hệ thống bắt ngay IP thật, GeoIP và thiết bị.",
     tags: ["HTML Beacon", "Bắt IP thật", "GeoIP & Thiết bị"],
     cx: CX,
-    yTop: 276,
+    yTop: 270,
     height: 46,
     rx: 128,
     ry: 9.5,
   },
   {
     id: 4,
+    stepLabel: "Bước 4 / 4",
     title: "4. Guard.js Toàn Website",
+    explanation:
+      "Đồng bộ lệnh khóa Device ID + IP thật lên Upstash Redis & Supabase, chặn toàn màn hình HTTP 403 trên mọi trang của website.",
     tags: ["HTTP 403 Lockout", "Upstash Redis", "1-Click Unban"],
     cx: CX,
-    yTop: 348,
+    yTop: 344,
     height: 46,
     rx: 112,
     ry: 9,
@@ -75,10 +90,10 @@ const STAGES: CylinderStage[] = [
 const RIGHT_BUS_X = 528;
 
 const TECH_NODES = [
-  { id: "gemini", y: 155, icon: BrainCircuit, color: "text-[#365DFF]", label: "Gemini AI" },
-  { id: "redis", y: 222, icon: Database, color: "text-rose-500", label: "Upstash Redis" },
-  { id: "canary", y: 289, icon: Radar, color: "text-amber-500", label: "Canary Beacon" },
-  { id: "telegram", y: 356, icon: Bell, color: "text-sky-500", label: "Telegram Alerts" },
+  { id: "gemini", y: 150, icon: BrainCircuit, color: "text-[#365DFF]", label: "Gemini AI" },
+  { id: "redis", y: 218, icon: Database, color: "text-rose-500", label: "Upstash Redis" },
+  { id: "canary", y: 286, icon: Radar, color: "text-amber-500", label: "Canary Beacon" },
+  { id: "telegram", y: 354, icon: Bell, color: "text-sky-500", label: "Telegram Alerts" },
 ];
 
 function buildCylinderBodyPath(cx: number, yTop: number, height: number, rx: number, ry: number) {
@@ -90,19 +105,20 @@ function buildCylinderBodyPath(cx: number, yTop: number, height: number, rx: num
 
 export function DefenseFunnelDiagram() {
   const [activeId, setActiveId] = useState<number>(1);
+  const currentStage = STAGES.find((s) => s.id === activeId) || STAGES[0];
 
   return (
     <div className="relative w-full max-w-[650px] mx-auto select-none">
       {/* Subtle ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-12 top-24 bottom-16 rounded-full bg-gradient-to-b from-[#365DFF]/10 via-[#29B6F6]/10 to-transparent blur-3xl"
+        className="pointer-events-none absolute inset-x-12 top-24 bottom-24 rounded-full bg-gradient-to-b from-[#365DFF]/10 via-[#29B6F6]/10 to-transparent blur-3xl"
       />
 
       {/* Main SVG Architecture Diagram */}
       <div className="relative">
         <svg
-          viewBox="0 0 640 500"
+          viewBox="0 0 640 492"
           className="w-full h-auto overflow-visible"
           role="img"
           aria-label="Sơ đồ quy trình vận hành 4 tầng của WIT-Gate"
@@ -140,7 +156,7 @@ export function DefenseFunnelDiagram() {
 
           {/* Top Horizontal Dashed Bus + Right Vertical Dashed Bus */}
           <path
-            d={`M 95 14 L ${RIGHT_BUS_X} 14 L ${RIGHT_BUS_X} 436`}
+            d={`M 95 14 L ${RIGHT_BUS_X} 14 L ${RIGHT_BUS_X} 432`}
             fill="none"
             stroke="#365DFF"
             strokeWidth="1.4"
@@ -186,7 +202,7 @@ export function DefenseFunnelDiagram() {
             <animateMotion
               dur="4.2s"
               repeatCount="indefinite"
-              path={`M 95 14 L ${RIGHT_BUS_X} 14 L ${RIGHT_BUS_X} 436`}
+              path={`M 95 14 L ${RIGHT_BUS_X} 14 L ${RIGHT_BUS_X} 432`}
             />
           </circle>
 
@@ -272,10 +288,10 @@ export function DefenseFunnelDiagram() {
                   stroke={isActive ? "#7C96FF" : "#E2E8F0"}
                   strokeWidth="0.9"
                 />
-                {/* Stage Title */}
+                {/* Stage Title (cleanly centered, never overflows) */}
                 <text
                   x={st.cx}
-                  y={st.yTop + (isActive ? 29 : st.height * 0.58 + 3)}
+                  y={st.yTop + st.height * 0.58 + 3}
                   textAnchor="middle"
                   fill={isActive ? "#FFFFFF" : "#0F172A"}
                   fontSize="13.5"
@@ -284,21 +300,6 @@ export function DefenseFunnelDiagram() {
                 >
                   {st.title}
                 </text>
-
-                {/* Active Stage Sub-tags */}
-                {isActive && (
-                  <text
-                    x={st.cx}
-                    y={st.yTop + 48}
-                    textAnchor="middle"
-                    fill="#E0E7FF"
-                    fontSize="10.5"
-                    fontWeight="600"
-                    style={{ fontFamily: "var(--font-jetbrains-mono), monospace" }}
-                  >
-                    {st.tags.join("  ·  ")}
-                  </text>
-                )}
               </g>
             );
           })}
@@ -306,14 +307,14 @@ export function DefenseFunnelDiagram() {
           {/* Bottom Downward Arrow to Output Pill */}
           <line
             x1={CX}
-            y1={403}
+            y1={399}
             x2={CX}
-            y2={438}
+            y2={434}
             stroke="#365DFF"
             strokeWidth="1.6"
           />
           <path
-            d={`M ${CX - 5} 433 L ${CX} 440 L ${CX + 5} 433`}
+            d={`M ${CX - 5} 429 L ${CX} 436 L ${CX + 5} 429`}
             fill="none"
             stroke="#365DFF"
             strokeWidth="1.6"
@@ -324,7 +325,7 @@ export function DefenseFunnelDiagram() {
             <animateMotion
               dur="1.5s"
               repeatCount="indefinite"
-              path={`M ${CX} 403 L ${CX} 438`}
+              path={`M ${CX} 399 L ${CX} 434`}
             />
           </circle>
         </svg>
@@ -365,7 +366,7 @@ export function DefenseFunnelDiagram() {
         {/* Right Floating Tech Icons along the Right Vertical Bus */}
         {TECH_NODES.map((node) => {
           const Icon = node.icon;
-          const topPct = (node.y / 500) * 100;
+          const topPct = (node.y / 492) * 100;
           return (
             <div
               key={node.id}
@@ -404,6 +405,36 @@ export function DefenseFunnelDiagram() {
                 POST /v1/chat/completions
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Step Note Card (updates when hovering/clicking any cylinder) */}
+      <div className="mt-5 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#365DFF]/20 p-4 shadow-[0_8px_24px_rgba(54,93,255,0.08)] transition-all">
+        <div className="flex items-start gap-3">
+          <div className="w-8 h-8 rounded-full bg-[#EEF2FF] text-[#365DFF] flex items-center justify-center shrink-0 mt-0.5">
+            <Info className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                <span className="text-[#365DFF] mr-1.5">{currentStage.stepLabel} ·</span>
+                {currentStage.title.replace(/^\d+\.\s*/, "")}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {currentStage.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#365DFF] font-mono text-[10px] font-bold"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-[#475569] leading-[1.6]">
+              {currentStage.explanation}
+            </p>
           </div>
         </div>
       </div>
