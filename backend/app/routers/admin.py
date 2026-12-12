@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.config import get_settings
 from app.database import clear_sticky_trap, get_supabase_client
 from app.security import encrypt_secret, generate_wit_api_key
 
@@ -13,13 +14,15 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 class CreateProjectRequest(BaseModel):
-    """Payload for creating a new protected project."""
+    """Payload for creating a new protected project (defaults to built-in Gemini)."""
 
     name: str = Field(..., min_length=1, max_length=120)
-    upstream_base_url: str = Field(default="https://api.openai.com/v1")
-    upstream_api_key: str = Field(..., min_length=1)
-    upstream_model: str | None = None
-    honeypot_persona: str = Field(default="Internal Enterprise AI Assistant")
+    upstream_base_url: str = Field(
+        default="https://generativelanguage.googleapis.com/v1beta/openai"
+    )
+    upstream_api_key: str | None = Field(default=None)
+    upstream_model: str | None = Field(default="gemini-3.5-flash-lite")
+    honeypot_persona: str = Field(default="Trợ lý bán hàng & CSKH nội bộ")
     honeypot_enabled: bool = True
     canary_enabled: bool = True
     telegram_chat_id: str | None = None
@@ -27,10 +30,18 @@ class CreateProjectRequest(BaseModel):
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
 async def create_project(payload: CreateProjectRequest) -> dict[str, Any]:
-    """Create a new protected project, encrypt upstream key, and issue a `wit-live-` key."""
+    """Create a new protected project, encrypt upstream key (or default Gemini key), and issue a `wit-live-` key."""
+    settings = get_settings()
+    effective_upstream_key = (payload.upstream_api_key or "").strip() or settings.gemini_api_key
+    if not effective_upstream_key:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No upstream API key provided and server GEMINI_API_KEY is not configured.",
+        )
+
     raw_key, key_hash, key_prefix = generate_wit_api_key()
     try:
-        encrypted_key = encrypt_secret(payload.upstream_api_key)
+        encrypted_key = encrypt_secret(effective_upstream_key)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

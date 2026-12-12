@@ -7,7 +7,6 @@ import {
   Copy,
   KeyRound,
   Plus,
-  Server,
   Shield,
   Sparkles,
 } from "lucide-react";
@@ -34,15 +33,9 @@ export default function ProjectsPage() {
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [snippetLang, setSnippetLang] = useState<"python" | "node">("python");
-  const [preset, setPreset] = useState<"gemini" | "openai">("gemini");
 
-  // 5 Form fields
+  // Simplified form: Gemini is built-in default
   const [name, setName] = useState("");
-  const [upstreamBaseUrl, setUpstreamBaseUrl] = useState(
-    "https://generativelanguage.googleapis.com/v1beta/openai"
-  );
-  const [upstreamModel, setUpstreamModel] = useState("gemini-3.5-flash-lite");
-  const [upstreamApiKey, setUpstreamApiKey] = useState("");
   const [honeypotPersona, setHoneypotPersona] = useState(
     "Trợ lý bán hàng & CSKH nội bộ của ShopBanHang"
   );
@@ -61,19 +54,6 @@ export default function ProjectsPage() {
     }
   };
 
-  const applyPreset = (provider: "gemini" | "openai") => {
-    setPreset(provider);
-    if (provider === "gemini") {
-      setUpstreamBaseUrl(
-        "https://generativelanguage.googleapis.com/v1beta/openai"
-      );
-      setUpstreamModel("gemini-3.5-flash-lite");
-    } else {
-      setUpstreamBaseUrl("https://api.openai.com/v1");
-      setUpstreamModel("gpt-4o-mini");
-    }
-  };
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -82,9 +62,6 @@ export default function ProjectsPage() {
     try {
       const res = await createProject({
         name: name.trim(),
-        upstream_base_url: upstreamBaseUrl.trim(),
-        upstream_api_key: upstreamApiKey.trim(),
-        upstream_model: upstreamModel.trim() || undefined,
         honeypot_persona: honeypotPersona.trim(),
       });
       saveProjectApiKey(res.project.id, res.wit_api_key);
@@ -92,7 +69,6 @@ export default function ProjectsPage() {
       addProjectLocally(res.project);
       setNewlyCreatedKey(res.wit_api_key);
       setName("");
-      setUpstreamApiKey("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Tạo dự án thất bại");
     } finally {
@@ -153,8 +129,8 @@ export default function ProjectsPage() {
           Dự án &amp; Khóa API
         </h1>
         <p className="text-sm text-[#64748B] mt-1">
-          Kết nối API AI gốc (mã hóa AES-256), nhận khóa{" "}
-          <code className="font-mono text-[#1B8083]">wit-live-...</code> và tích hợp vào ứng dụng chỉ với 2 dòng code.
+          Tạo dự án mới dùng sẵn <strong>Google Gemini</strong> mặc định, nhận khóa{" "}
+          <code className="font-mono text-[#1B8083]">wit-live-...</code> và gắn thẳng vào chatbot trang web của bạn.
         </p>
       </div>
 
@@ -193,12 +169,12 @@ export default function ProjectsPage() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Create Project Form */}
+        {/* Left Column: Simplified Create Project Form */}
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 rounded-[24px] bg-[#F6F8FA] p-6 space-y-4 h-fit"
+          className="lg:col-span-5 rounded-[24px] bg-[#F6F8FA] p-6 space-y-5 h-fit"
         >
-          <div className="flex items-center justify-between pb-2">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-[#E6F4F4] text-[#1B8083] flex items-center justify-center">
                 <Plus className="h-4 w-4" />
@@ -208,30 +184,14 @@ export default function ProjectsPage() {
               </h2>
             </div>
 
-            <div className="inline-flex rounded-full bg-white p-1 shadow-sm text-xs">
-              <button
-                type="button"
-                onClick={() => applyPreset("gemini")}
-                className={`px-3 py-1 rounded-full font-semibold transition ${
-                  preset === "gemini"
-                    ? "bg-[#1B8083] text-white"
-                    : "text-[#64748B] hover:text-[#1E293B]"
-                }`}
-              >
-                Gemini
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("openai")}
-                className={`px-3 py-1 rounded-full font-semibold transition ${
-                  preset === "openai"
-                    ? "bg-[#1B8083] text-white"
-                    : "text-[#64748B] hover:text-[#1E293B]"
-                }`}
-              >
-                OpenAI
-              </button>
-            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4F4] text-[#105E62] text-xs font-bold">
+              <Sparkles className="h-3.5 w-3.5 text-[#1B8083]" />
+              Gemini Mặc định
+            </span>
+          </div>
+
+          <div className="rounded-2xl bg-white p-3.5 text-xs text-[#64748B] leading-relaxed border border-slate-200/70">
+            Hệ thống đã tích hợp sẵn <strong className="text-[#1E293B]">Google Gemini (gemini-3.5-flash-lite)</strong>. Bạn chỉ cần đặt tên dự án và vai diễn chatbot của trang web là dùng được ngay.
           </div>
 
           <div className="space-y-1.5">
@@ -250,47 +210,7 @@ export default function ProjectsPage() {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-[#1E293B]">
-              Địa chỉ API gốc (Upstream Base URL)
-            </label>
-            <input
-              type="url"
-              required
-              value={upstreamBaseUrl}
-              onChange={(e) => setUpstreamBaseUrl(e.target.value)}
-              className="w-full bg-white rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#1E293B] border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-[#1B8083]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#1E293B]">
-              Model AI mặc định
-            </label>
-            <input
-              type="text"
-              value={upstreamModel}
-              onChange={(e) => setUpstreamModel(e.target.value)}
-              placeholder="gemini-3.5-flash-lite hoặc gpt-4o-mini"
-              className="w-full bg-white rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#1E293B] border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-[#1B8083]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#1E293B]">
-              API Key gốc của AI (Mã hóa AES-256)
-            </label>
-            <input
-              type="password"
-              required
-              value={upstreamApiKey}
-              onChange={(e) => setUpstreamApiKey(e.target.value)}
-              placeholder="Dán Gemini API Key hoặc OpenAI sk-..."
-              className="w-full bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#1E293B] placeholder:text-slate-400 border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-[#1B8083]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#1E293B]">
-              Vai diễn AI Đóng Thế (Honeypot Persona)
+              Vai diễn AI Đóng Thế (khi phát hiện kẻ xấu)
             </label>
             <input
               type="text"
@@ -299,6 +219,9 @@ export default function ProjectsPage() {
               onChange={(e) => setHoneypotPersona(e.target.value)}
               className="w-full bg-white rounded-xl px-3.5 py-2.5 text-sm text-[#1E293B] border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-[#1B8083]"
             />
+            <p className="text-[11px] text-[#64748B]">
+              Khi có tấn công, AI Đóng Thế sẽ nhập vai này để giữ chân và tung mồi nhử.
+            </p>
           </div>
 
           <button
@@ -363,14 +286,8 @@ export default function ProjectsPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-[#64748B] mt-1 flex items-center gap-1.5 font-mono truncate">
-                            <Server className="h-3 w-3 shrink-0" />
-                            {p.upstream_base_url}
-                            {p.upstream_model && (
-                              <span className="text-[#1B8083] font-semibold">
-                                • {p.upstream_model}
-                              </span>
-                            )}
+                          <div className="text-xs text-[#64748B] mt-1 font-mono truncate">
+                            Engine: Google Gemini ({p.upstream_model || "gemini-3.5-flash-lite"})
                           </div>
                           <div className="text-xs text-[#64748B] mt-0.5 truncate flex items-center gap-1">
                             <Sparkles className="h-3 w-3 text-[#F58634] shrink-0" />
@@ -412,7 +329,7 @@ export default function ProjectsPage() {
               <div className="flex items-center gap-2">
                 <Code2 className="h-5 w-5 text-[#1B8083]" />
                 <h3 className="text-base font-bold text-[#1E293B]">
-                  Mã Tích Hợp Nhanh (OpenAI SDK)
+                  Mã Kết Nối Chatbot Trang Web (OpenAI SDK)
                 </h3>
               </div>
 

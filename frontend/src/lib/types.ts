@@ -15,8 +15,8 @@ export interface Project {
 
 export interface CreateProjectPayload {
   name: string;
-  upstream_base_url: string;
-  upstream_api_key: string;
+  upstream_base_url?: string;
+  upstream_api_key?: string;
   upstream_model?: string;
   honeypot_persona: string;
   telegram_chat_id?: string;
