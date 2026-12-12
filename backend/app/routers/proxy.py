@@ -14,7 +14,9 @@ from app.alerts import notify_attack_detected
 from app.database import (
     check_rate_limit,
     get_supabase_client,
+    is_device_blocked,
     is_session_trapped,
+    set_device_block,
     set_sticky_trap,
 )
 from app.detector import DetectionResult, detect_attack
@@ -96,7 +98,11 @@ def _extract_vercel_geo(request: Request) -> dict[str, Any]:
 
 
 def _extract_client_ip(request: Request) -> str:
-    """Extract the real client IP, respecting X-Forwarded-For."""
+    """Extract the real client network IP, checking edge & proxy headers."""
+    for header_name in ("x-client-ip", "cf-connecting-ip", "true-client-ip", "x-real-ip"):
+        val = request.headers.get(header_name)
+        if val and val.strip():
+            return val.strip().split(",")[0].strip()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -311,6 +317,7 @@ async def chat_completions_proxy(
     background_tasks: BackgroundTasks,
     project: dict[str, Any] = Depends(_authenticate_project),
     x_session_id: str | None = Header(default=None),
+    x_device_id: str | None = Header(default=None),
 ):
     """OpenAI-compatible chat completions reverse proxy with active honeypot defense."""
     try:
@@ -348,6 +355,22 @@ async def chat_completions_proxy(
     is_stream = bool(body.get("stream", False))
     user_prompt = _extract_latest_user_prompt(messages)
 
+    # 0. Check if attacker's device is blocked in Redis
+    try:
+        if is_device_blocked(project_id, client_ip, user_agent, x_device_id):
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={
+                    "error": {
+                        "message": "Thiết bị của bạn đã bị hệ thống bảo mật WIT-Gate khóa quyền truy cập do phát hiện hành vi tấn công.",
+                        "type": "device_blocked",
+                        "code": "device_blocked",
+                    }
+                },
+            )
+    except Exception as exc:
+        logger.warning("Redis device block check failed, continuing: %s", exc)
+
     # 1. Check Redis sticky trap
     trapped = False
     try:
@@ -359,7 +382,7 @@ async def chat_completions_proxy(
     if not trapped:
         detection = await detect_attack(user_prompt)
 
-    # 2. If trapped or attack detected -> Lock Redis 24h -> Active Honeypot
+    # 2. If trapped or attack detected -> Lock Redis 24h + Block Device -> Active Honeypot
     if trapped or (detection and detection.is_attack):
         attack_type = "sticky_trap" if trapped else detection.attack_type
         detection_source = "redis_trap" if trapped else detection.detection_source
@@ -368,8 +391,9 @@ async def chat_completions_proxy(
 
         try:
             set_sticky_trap(project_id, session_id, reason=attack_type)
+            set_device_block(project_id, client_ip, user_agent, x_device_id, reason=attack_type)
         except Exception as exc:
-            logger.error("Failed to set Redis sticky trap: %s", exc)
+            logger.error("Failed to set Redis sticky trap / device block: %s", exc)
 
         honeypot_result = await generate_honeypot_response(
             project=project,

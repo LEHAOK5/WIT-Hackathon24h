@@ -1,5 +1,6 @@
 """Database (Supabase) and Sticky-Session Cache (Upstash Redis) clients."""
 
+import hashlib
 from functools import lru_cache
 from supabase import Client, create_client
 from upstash_redis import Redis
@@ -73,3 +74,78 @@ def check_rate_limit(client_ip: str, limit: int = 60, window_seconds: int = 60) 
     if count == 1:
         redis.expire(key, window_seconds)
     return count <= limit
+
+
+def is_end_user_device(client_ip: str, user_agent: str, device_id: str | None = None) -> bool:
+    """Return True if the request identifies an actual end-user device rather than a shared backend."""
+    if device_id and device_id.strip():
+        return True
+    if not client_ip or client_ip in ("unknown", "127.0.0.1", "::1"):
+        return False
+    ua = (user_agent or "").strip().lower()
+    if not ua or ua in ("unknown", "node", "undici", "python-httpx", "python-requests"):
+        return False
+    return True
+
+
+def build_device_block_key(
+    project_id: str,
+    client_ip: str,
+    user_agent: str,
+    device_id: str | None = None,
+) -> str:
+    """Build a deterministic Redis key for blocking an attacker's device."""
+    raw = (
+        f"dev:{device_id.strip()}"
+        if device_id and device_id.strip()
+        else f"ip_ua:{client_ip.strip()}|{(user_agent or '').strip()[:160]}"
+    )
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+    return f"witgate:device_block:{project_id}:{digest}"
+
+
+def set_device_block(
+    project_id: str,
+    client_ip: str,
+    user_agent: str,
+    device_id: str | None = None,
+    reason: str = "attacker_device",
+    ttl_seconds: int | None = None,
+) -> bool:
+    """Block an attacker's device in Redis for 24h (when end-user device info is present)."""
+    if not is_end_user_device(client_ip, user_agent, device_id):
+        return False
+    settings = get_settings()
+    redis = get_redis_client()
+    key = build_device_block_key(project_id, client_ip, user_agent, device_id)
+    ttl = ttl_seconds if ttl_seconds is not None else settings.trap_session_ttl_seconds
+    redis.set(key, reason, ex=ttl)
+    return True
+
+
+def is_device_blocked(
+    project_id: str,
+    client_ip: str,
+    user_agent: str,
+    device_id: str | None = None,
+) -> bool:
+    """Check whether this device is currently blocked in Upstash Redis."""
+    if not is_end_user_device(client_ip, user_agent, device_id):
+        return False
+    redis = get_redis_client()
+    key = build_device_block_key(project_id, client_ip, user_agent, device_id)
+    return redis.get(key) is not None
+
+
+def clear_device_block(
+    project_id: str,
+    client_ip: str,
+    user_agent: str,
+    device_id: str | None = None,
+) -> int:
+    """Remove device block in Upstash Redis when an admin unlocks a false-positive session."""
+    if not is_end_user_device(client_ip, user_agent, device_id):
+        return 0
+    redis = get_redis_client()
+    key = build_device_block_key(project_id, client_ip, user_agent, device_id)
+    return int(redis.delete(key) or 0)

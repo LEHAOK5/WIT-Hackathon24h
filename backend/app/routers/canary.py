@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response
 
 from app.alerts import notify_canary_triggered
 from app.config import get_settings
-from app.database import get_supabase_client
+from app.database import get_supabase_client, set_device_block
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["canary"])
@@ -126,6 +126,17 @@ async def _record_canary_trigger(
                     "metadata": updated_meta,
                 }
             ).eq("id", row["id"]).execute()
+
+            if project_id:
+                try:
+                    set_device_block(
+                        project_id=project_id,
+                        client_ip=client_ip,
+                        user_agent=user_agent,
+                        reason=f"canary:{token_value}",
+                    )
+                except Exception as block_exc:
+                    logger.warning("Failed to block attacker device from canary: %s", block_exc)
     except Exception as exc:
         logger.error("Failed to update canary_tokens forensics for %s: %s", token_value, exc)
 

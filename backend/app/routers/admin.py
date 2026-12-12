@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.database import clear_sticky_trap, get_supabase_client
+from app.database import clear_device_block, clear_sticky_trap, get_supabase_client
 from app.security import encrypt_secret, generate_wit_api_key
 
 logger = logging.getLogger(__name__)
@@ -190,6 +190,24 @@ async def reset_trapped_session(
         deleted = clear_sticky_trap(project_id, session_id)
         try:
             supabase = get_supabase_client()
+            session_logs = (
+                supabase.table("attack_logs")
+                .select("client_ip, user_agent")
+                .eq("project_id", project_id)
+                .eq("session_id", session_id)
+                .limit(5)
+                .execute()
+            )
+            for slog in (session_logs.data or []):
+                try:
+                    clear_device_block(
+                        project_id,
+                        str(slog.get("client_ip") or ""),
+                        str(slog.get("user_agent") or ""),
+                    )
+                except Exception:
+                    pass
+
             query = supabase.table("attack_logs").update(
                 {
                     "attack_type": "NONE",
