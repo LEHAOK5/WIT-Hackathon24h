@@ -108,6 +108,33 @@ async def list_projects() -> dict[str, Any]:
         ) from exc
 
 
+@router.delete("/projects/{project_id}")
+async def delete_project(project_id: str) -> dict[str, Any]:
+    """Permanently delete a project and cascade-delete its logs, canaries, and notifications."""
+    try:
+        supabase = get_supabase_client()
+        result = (
+            supabase.table("projects")
+            .delete()
+            .eq("id", project_id)
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found.",
+            )
+        return {"status": "deleted", "project_id": project_id}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to delete project %s: %s", project_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete project.",
+        ) from exc
+
+
 @router.get("/logs/{project_id}")
 async def get_project_logs(project_id: str, limit: int = 100) -> dict[str, Any]:
     """Fetch recent attack logs for a given project."""

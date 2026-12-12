@@ -917,6 +917,29 @@ function CommandCenterInner() {
                         <p className="text-sm text-[#1A1A2E] mt-1 break-words">
                           {log.user_prompt}
                         </p>
+                        {(() => {
+                          const geo = (log.metadata?.geo || {}) as Record<string, string>;
+                          const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
+                          const tokenId = log.metadata?.token_id as string | undefined;
+                          return (
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                              <span className="px-2 py-0.5 rounded-full bg-[#F4F2FB] text-[#4B3B9B]">
+                                IP: {log.client_ip || "—"}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#1A1A2E]">
+                                Vị trí: {loc || "Nội bộ / Đang xác định"}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#8E8EA9] max-w-[200px] truncate" title={log.user_agent || ""}>
+                                Thiết bị: {log.user_agent || "—"}
+                              </span>
+                              {tokenId && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] font-semibold">
+                                  Mồi nhử: {tokenId}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -1089,6 +1112,44 @@ function CommandCenterInner() {
                   </p>
                 </div>
               )}
+
+              {/* 4 Forensics Fields for EVERY conversation */}
+              {(() => {
+                const geo = (selectedSessionLog.metadata?.geo || {}) as Record<string, string>;
+                const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
+                const tokenId = selectedSessionLog.metadata?.token_id as string | undefined;
+                const honeyKey = selectedSessionLog.metadata?.honey_key as string | undefined;
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F2FB] rounded-[16px] p-4 text-xs">
+                    <div>
+                      <div className="text-[#8E8EA9] text-[11px]">Địa chỉ IP thật</div>
+                      <div className="font-mono font-bold text-[#1A1A2E]">
+                        {selectedSessionLog.client_ip || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[#8E8EA9] text-[11px]">Vị trí &amp; Nhà mạng</div>
+                      <div className="font-semibold text-[#1A1A2E]">
+                        {loc || "Nội bộ / Đang xác định"} {geo.org ? `(${geo.org})` : ""}
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <div className="text-[#8E8EA9] text-[11px]">Thiết bị / Trình duyệt</div>
+                      <div className="font-mono text-[#1A1A2E] break-all">
+                        {selectedSessionLog.user_agent || "—"}
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <div className="text-[#8E8EA9] text-[11px]">Mồi nhử đã gắn</div>
+                      <div className="font-mono font-semibold text-[#4B3B9B]">
+                        {tokenId || honeyKey
+                          ? [tokenId, honeyKey].filter(Boolean).join(" • ")
+                          : "Không (Phiên người dùng chính đáng)"}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">

@@ -24,6 +24,26 @@ from app.security import decrypt_secret, hash_wit_api_key, is_valid_wit_api_key_
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["proxy"])
 
+_GEOIP_CACHE: dict[str, dict[str, Any]] = {}
+
+
+async def _lookup_geoip_cached(ip: str) -> dict[str, Any]:
+    """Fetch GeoIP metadata from ipinfo.io with in-memory cache."""
+    if not ip or ip in ("unknown", "127.0.0.1", "::1"):
+        return {"ip": ip, "note": "local_or_unknown"}
+    if ip in _GEOIP_CACHE:
+        return _GEOIP_CACHE[ip]
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            resp = await client.get(f"https://ipinfo.io/{ip}/json")
+            if resp.status_code == 200:
+                data = resp.json()
+                _GEOIP_CACHE[ip] = data
+                return data
+    except httpx.HTTPError as exc:
+        logger.warning("Proxy GeoIP lookup failed for %s: %s", ip, exc)
+    return {"ip": ip}
+
 
 def _extract_client_ip(request: Request) -> str:
     """Extract the real client IP, respecting X-Forwarded-For."""
@@ -105,7 +125,14 @@ async def _log_attack_and_alert(
     user_agent: str,
     metadata: dict[str, Any],
 ) -> None:
-    """Persist attack forensics to Supabase and dispatch Telegram alert."""
+    """Persist attack forensics (IP, GeoIP, UA, Canary) to Supabase and create alert."""
+    geo_info = await _lookup_geoip_cached(client_ip)
+    enriched_metadata = {
+        **metadata,
+        "ip": client_ip,
+        "geo": geo_info,
+        "user_agent": user_agent,
+    }
     try:
         supabase = get_supabase_client()
         supabase.table("attack_logs").insert(
@@ -120,7 +147,7 @@ async def _log_attack_and_alert(
                 "honeypot_response": honeypot_response,
                 "client_ip": client_ip,
                 "user_agent": user_agent,
-                "metadata": metadata,
+                "metadata": enriched_metadata,
             }
         ).execute()
     except Exception as exc:
@@ -147,7 +174,8 @@ async def _log_production_request(
     user_agent: str,
     model: str,
 ) -> None:
-    """Persist safe PRODUCTION traffic metadata to attack_logs for Command Center telemetry."""
+    """Persist safe PRODUCTION traffic metadata (IP, GeoIP, UA) to attack_logs."""
+    geo_info = await _lookup_geoip_cached(client_ip)
     try:
         supabase = get_supabase_client()
         supabase.table("attack_logs").insert(
@@ -162,7 +190,13 @@ async def _log_production_request(
                 "honeypot_response": None,
                 "client_ip": client_ip,
                 "user_agent": user_agent,
-                "metadata": {"route_branch": "PRODUCTION", "model": model},
+                "metadata": {
+                    "route_branch": "PRODUCTION",
+                    "model": model,
+                    "ip": client_ip,
+                    "geo": geo_info,
+                    "user_agent": user_agent,
+                },
             }
         ).execute()
     except Exception as exc:

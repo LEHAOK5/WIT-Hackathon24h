@@ -542,6 +542,40 @@ export default function AttackerMapPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              {/* Full Forensics Summary Box */}
+              {(() => {
+                const geo = conversationModalHit.geo_info || {};
+                const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
+                return (
+                  <div className="rounded-2xl bg-[#F4F2FB] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <span className="text-[#8E8EA9]">Địa chỉ IP thật: </span>
+                      <span className="font-mono font-bold text-[#FF5A5F]">
+                        {conversationModalHit.triggered_ip || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#8E8EA9]">Vị trí: </span>
+                      <span className="font-semibold text-[#1A1A2E]">
+                        {loc || "Đang xác định"} {geo.org ? `(${geo.org})` : ""}
+                      </span>
+                    </div>
+                    <div className="sm:col-span-2 truncate">
+                      <span className="text-[#8E8EA9]">Thiết bị: </span>
+                      <span className="font-mono text-[#1A1A2E]">
+                        {conversationModalHit.triggered_user_agent || "—"}
+                      </span>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="text-[#8E8EA9]">Mồi nhử đã cắn: </span>
+                      <span className="font-mono font-bold text-[#4B3B9B]">
+                        {conversationModalHit.token_value}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {modalConversation.length === 0 ? (
                 <div className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-xs text-[#8E8EA9]">
                   Không tìm thấy lịch sử tin nhắn cho phiên này.

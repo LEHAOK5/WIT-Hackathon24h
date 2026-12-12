@@ -78,6 +78,25 @@ export async function createProject(
   });
 }
 
+export async function deleteProject(
+  projectId: string
+): Promise<{ status: string; project_id: string }> {
+  const res = await requestJson<{ status: string; project_id: string }>(
+    `/admin/projects/${encodeURIComponent(projectId)}`,
+    { method: "DELETE" }
+  );
+  if (typeof window !== "undefined") {
+    try {
+      const existing = getAllSavedProjectKeys();
+      delete existing[projectId];
+      window.localStorage.setItem(STORAGE_KEYS_MAP, JSON.stringify(existing));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return res;
+}
+
 export async function fetchProjectLogs(projectId: string): Promise<AttackLog[]> {
   const data = await requestJson<{ logs: AttackLog[] }>(
     `/admin/logs/${encodeURIComponent(projectId)}`

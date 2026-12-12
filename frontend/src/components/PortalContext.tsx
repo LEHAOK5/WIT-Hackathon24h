@@ -18,6 +18,7 @@ interface PortalContextValue {
   projectsError: string | null;
   refreshProjects: () => Promise<void>;
   addProjectLocally: (project: Project) => void;
+  removeProjectLocally: (projectId: string) => void;
   soundEnabled: boolean;
   setSoundEnabled: (enabled: boolean) => void;
 }
@@ -59,6 +60,16 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setSelectedProjectId(project.id);
   }, []);
 
+  const removeProjectLocally = useCallback((projectId: string) => {
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== projectId);
+      setSelectedProjectId((curr) =>
+        curr === projectId ? next[0]?.id || "" : curr
+      );
+      return next;
+    });
+  }, []);
+
   return (
     <PortalContext.Provider
       value={{
@@ -69,6 +80,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         projectsError,
         refreshProjects,
         addProjectLocally,
+        removeProjectLocally,
         soundEnabled,
         setSoundEnabled,
       }}
