@@ -261,12 +261,12 @@ export default function LoginPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
               <button
                 type="button"
                 onClick={handleGoogleLogin}
                 disabled={signingIn || loadingAuth}
-                className="btn-cta-sheen inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#365DFF] hover:bg-[#2A4AD6] text-white text-sm font-bold shadow-lg shadow-[#365DFF]/25 transition disabled:opacity-50"
+                className="btn-cta-sheen h-12 inline-flex items-center justify-center gap-2.5 px-6 rounded-xl bg-[#365DFF] hover:bg-[#2A4AD6] text-white text-sm font-bold shadow-[0_8px_22px_rgba(54,93,255,0.28)] transition disabled:opacity-50"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                   <path
@@ -274,41 +274,47 @@ export default function LoginPage() {
                     d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
                   />
                 </svg>
-                <span>
+                <span className="whitespace-nowrap">
                   {signingIn
-                    ? "Đang chuyển hướng tới Google..."
+                    ? "Đang chuyển hướng..."
                     : "Đăng nhập Google để bắt đầu"}
                 </span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </button>
 
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-[#0F172A] text-sm font-bold transition"
+                className="h-12 inline-flex items-center justify-center gap-2 px-6 rounded-xl bg-white hover:bg-[#F8FAFC] border border-slate-200 hover:border-[#365DFF]/40 text-[#0F172A] text-sm font-bold shadow-sm transition whitespace-nowrap"
               >
-                <Lock className="h-4 w-4 text-[#365DFF]" />
+                <Lock className="h-4 w-4 text-[#365DFF] shrink-0" />
                 <span>Trang Super Admin</span>
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200/80 max-w-lg">
-              <div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+            <div className="grid grid-cols-3 divide-x divide-slate-200/80 pt-5 border-t border-slate-200/80 max-w-xl">
+              <div className="pr-4">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums">
                   &lt;15ms
                 </div>
-                <div className="text-[11px] text-[#64748B]">Độ trễ lọc AI</div>
+                <div className="text-xs text-[#64748B] mt-0.5">
+                  Độ trễ lọc AI
+                </div>
               </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#365DFF]">
+              <div className="px-4">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#365DFF] tabular-nums">
                   3 Tầng
                 </div>
-                <div className="text-[11px] text-[#64748B]">Đánh lừa chủ động</div>
+                <div className="text-xs text-[#64748B] mt-0.5">
+                  Đánh lừa chủ động
+                </div>
               </div>
-              <div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+              <div className="pl-4">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tabular-nums">
                   100%
                 </div>
-                <div className="text-[11px] text-[#64748B]">Khóa thiết bị 403</div>
+                <div className="text-xs text-[#64748B] mt-0.5">
+                  Khóa thiết bị 403
+                </div>
               </div>
             </div>
           </div>
@@ -320,21 +326,24 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* SECTION 1: PROBLEMS GRID (Matches "Doanh nghiệp của bạn đang gặp vấn đề gì?") */}
+      {/* SECTION 1: PROBLEMS GRID */}
       <section
         id="problems"
         className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-[1290px] mx-auto space-y-10"
       >
-        <div className="max-w-2xl space-y-2">
-          <div className="text-xs font-bold uppercase tracking-widest text-[#1d87d1]">
+        <div className="max-w-3xl space-y-3">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
             THÁCH THỨC BẢO MẬT AI
-          </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0F172A]">
-            Hệ thống AI của bạn đang gặp vấn đề gì?
+          </span>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0F172A] leading-[1.2] text-balance">
+            Hệ thống AI của bạn đang gặp{" "}
+            <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
+              vấn{"\u00A0"}đề{"\u00A0"}gì?
+            </span>
           </h2>
-          <p className="text-sm text-[#64748B]">
+          <p className="text-sm sm:text-base text-[#475569] leading-relaxed max-w-2xl">
             Khi tích hợp Chatbot AI vào website bán hàng hoặc nội bộ, doanh
-            nghiệp thường đối mặt với 6 rủi ro bảo mật phổ biến dưới đây.
+            nghiệp thường đối mặt với 6{"\u00A0"}rủi{"\u00A0"}ro bảo mật phổ biến dưới đây.
           </p>
         </div>
 
@@ -342,15 +351,15 @@ export default function LoginPage() {
           {PROBLEM_CARDS.map((item) => (
             <div
               key={item.num}
-              className="rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/80 hover:border-[#1d87d1]/40 p-6 transition-all hover:shadow-lg hover:shadow-slate-200/50 space-y-3"
+              className="rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/80 hover:border-[#365DFF]/40 p-6 transition-all hover:shadow-lg hover:shadow-slate-200/50 space-y-3"
             >
-              <span className="inline-block font-mono text-xs font-extrabold text-[#1d87d1] bg-[#1d87d1]/10 px-2.5 py-1 rounded-md">
+              <span className="inline-block font-mono text-xs font-extrabold text-[#365DFF] bg-[#EEF2FF] px-2.5 py-1 rounded-md">
                 {item.num}
               </span>
               <h3 className="text-base font-bold text-[#0F172A]">
                 {item.title}
               </h3>
-              <p className="text-xs text-[#64748B] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
                 {item.desc}
               </p>
             </div>
@@ -358,28 +367,31 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* SECTION 2: COMPREHENSIVE SOLUTIONS (Matches "GIẢI PHÁP TOÀN DIỆN CHO DOANH NGHIỆP") */}
+      {/* SECTION 2: COMPREHENSIVE SOLUTIONS */}
       <section
         id="solutions"
         className="bg-[#F8FAFC] border-y border-slate-200/70 py-16 sm:py-20 px-4 sm:px-6 lg:px-8"
       >
         <div className="max-w-[1290px] mx-auto space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2 max-w-2xl">
-              <div className="text-xs font-bold uppercase tracking-widest text-[#1d87d1]">
+            <div className="space-y-3 max-w-3xl">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
                 GIẢI PHÁP TOÀN DIỆN CHO HỆ THỐNG AI
-              </div>
-              <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0F172A]">
-                4 trụ cột bảo vệ trong một nền tảng thống nhất
+              </span>
+              <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0F172A] leading-[1.2] text-balance">
+                4 trụ cột bảo vệ trong{" "}
+                <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
+                  một nền tảng thống{"\u00A0"}nhất
+                </span>
               </h2>
             </div>
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="inline-flex items-center gap-2 text-xs font-bold text-[#1d87d1] hover:underline w-fit"
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#365DFF] hover:text-[#2A4AD6] transition w-fit whitespace-nowrap"
             >
               <span>Đăng nhập để cấu hình ngay</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </button>
           </div>
 
@@ -389,36 +401,41 @@ export default function LoginPage() {
               return (
                 <div
                   key={sol.code}
-                  className="rounded-2xl bg-white border border-slate-200/90 p-7 shadow-sm hover:shadow-md transition space-y-4"
+                  className="h-full rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-7 shadow-[0_6px_24px_rgba(21,101,192,0.05)] hover:shadow-[0_12px_32px_rgba(54,93,255,0.1)] hover:border-[#365DFF]/40 transition-all flex flex-col justify-between gap-5"
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-[#1d87d1]/10 text-[#1d87d1] flex items-center justify-center shrink-0">
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-mono font-bold text-[#1d87d1]">
-                          PILLAR {sol.code}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-full bg-[#EEF2FF] text-[#365DFF] flex items-center justify-center shrink-0">
+                          <Icon className="h-5 w-5" />
                         </div>
-                        <h3 className="text-lg font-extrabold text-[#0F172A]">
-                          {sol.title}
-                        </h3>
+                        <div>
+                          <div className="text-[11px] font-mono font-bold text-[#365DFF] tracking-wider">
+                            PILLAR {sol.code}
+                          </div>
+                          <h3 className="text-lg font-extrabold text-[#0F172A]">
+                            {sol.title}
+                          </h3>
+                        </div>
                       </div>
+                      <span className="text-xs font-mono font-bold text-slate-300">
+                        {sol.code}
+                      </span>
                     </div>
+
+                    <p className="text-sm text-[#475569] leading-relaxed">
+                      {sol.desc}
+                    </p>
                   </div>
 
-                  <p className="text-sm text-[#475569] leading-relaxed">
-                    {sol.desc}
-                  </p>
-
-                  <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-3">
+                  <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-2">
                     {sol.points.map((pt) => (
                       <span
                         key={pt}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#334155]"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200/80 text-xs font-semibold text-[#334155]"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#1d87d1]" />
-                        {pt}
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#365DFF] shrink-0" />
+                        <span>{pt}</span>
                       </span>
                     ))}
                   </div>
@@ -429,19 +446,22 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* SECTION 3: 4-STEP SYSTEM (Matches WCG 4-step standardized process) */}
+      {/* SECTION 3: 4-STEP SYSTEM */}
       <section
         id="process"
         className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-[1290px] mx-auto space-y-10"
       >
-        <div className="text-center max-w-2xl mx-auto space-y-2">
-          <div className="text-xs font-bold uppercase tracking-widest text-[#1d87d1]">
+        <div className="text-center max-w-3xl mx-auto space-y-3">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
             WIT-GATE DEFENSE SYSTEM
-          </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0F172A]">
-            Quy trình vận hành chuẩn hóa 4 bước
+          </span>
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0F172A] leading-[1.2] text-balance">
+            Quy trình vận hành{" "}
+            <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
+              chuẩn hóa 4{"\u00A0"}bước
+            </span>
           </h2>
-          <p className="text-sm text-[#64748B]">
+          <p className="text-sm sm:text-base text-[#64748B] max-w-2xl mx-auto leading-relaxed">
             Tự động hóa hoàn toàn từ khâu phát hiện ý định tấn công đến khi khóa
             cứng thiết bị trên toàn bộ website.
           </p>
@@ -451,13 +471,13 @@ export default function LoginPage() {
           {PROCESS_STEPS.map((st) => (
             <div
               key={st.step}
-              className="rounded-2xl bg-white border border-slate-200 p-6 space-y-3 hover:border-[#1d87d1] transition"
+              className="rounded-2xl bg-white border border-slate-200 p-6 space-y-3 hover:border-[#365DFF] hover:-translate-y-0.5 hover:shadow-md transition-all"
             >
-              <div className="text-xs font-mono font-extrabold text-[#1d87d1]">
+              <div className="text-xs font-mono font-extrabold text-[#365DFF]">
                 {st.step}
               </div>
               <h3 className="text-base font-bold text-[#0F172A]">{st.title}</h3>
-              <p className="text-xs text-[#64748B] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
                 {st.desc}
               </p>
             </div>
@@ -465,38 +485,59 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* SECTION 4: ROADMAP / CTA BANNER (Matches "Nhận lộ trình số phù hợp với doanh nghiệp") */}
+      {/* SECTION 4: MODERN TECH CTA BANNER */}
       <section className="pb-16 px-4 sm:px-6 lg:px-8 max-w-[1290px] mx-auto">
-        <div className="rounded-3xl bg-[#0F172A] text-white p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-8 space-y-3">
-            <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#38BDF8]">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1E3A8A] via-[#365DFF] to-[#29B6F6] text-white p-8 sm:p-12 shadow-[0_20px_48px_rgba(54,93,255,0.25)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Subtle tech grid overlay */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-15"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle, rgba(255,255,255,0.6) 1px, transparent 1px)",
+              backgroundSize: "24px 24px",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/15 blur-2xl"
+          />
+
+          <div className="relative z-10 lg:col-span-8 space-y-3">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-mono font-bold uppercase tracking-widest text-white">
               SẴN SÀNG TRIỂN KHAI NGAY
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight">
-              Nhận lá chắn bảo mật phù hợp cho hệ thống AI của bạn.
+            </span>
+            <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold leading-[1.2] text-balance">
+              Nhận lá chắn bảo mật phù hợp cho hệ thống AI của{"\u00A0"}bạn.
             </h2>
-            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-base text-white/90 max-w-2xl leading-relaxed">
               Đăng nhập bằng Google để tạo dự án đầu tiên, nhận khóa{" "}
-              <code className="font-mono text-[#38BDF8]">wit-live-...</code>,
-              lấy thẻ <code className="font-mono text-[#38BDF8]">guard.js</code>{" "}
+              <code className="font-mono font-bold bg-white/15 px-1.5 py-0.5 rounded text-white">
+                wit-live-...
+              </code>
+              , lấy thẻ{" "}
+              <code className="font-mono font-bold bg-white/15 px-1.5 py-0.5 rounded text-white">
+                guard.js
+              </code>{" "}
               và giám sát trực tiếp trên bản đồ truy vết.
             </p>
           </div>
-          <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3">
+
+          <div className="relative z-10 lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3">
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={signingIn || loadingAuth}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#1d87d1] hover:bg-[#166fae] text-white text-sm font-bold flex items-center justify-center gap-2 transition disabled:opacity-50"
+              className="btn-cta-sheen w-full h-12 px-6 rounded-xl bg-white hover:bg-[#EEF2FF] text-[#2A4AD6] text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg transition disabled:opacity-50"
             >
               <span>Đăng nhập bằng Google</span>
               <ArrowRight className="h-4 w-4" />
             </button>
             <Link
               href="/admin"
-              className="w-full py-3.5 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition"
+              className="w-full h-12 px-6 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-sm font-bold flex items-center justify-center gap-2 backdrop-blur-sm transition"
             >
-              <Lock className="h-4 w-4 text-[#38BDF8]" />
+              <Lock className="h-4 w-4" />
               <span>Truy cập Super Admin</span>
             </Link>
           </div>
