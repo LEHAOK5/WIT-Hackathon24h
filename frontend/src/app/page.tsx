@@ -812,35 +812,35 @@ function CommandCenterInner() {
 
       {/* TAB 2: NHẬT KÝ ĐẦY ĐỦ */}
       {activeTab === "logs" && (
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-[#1A1A2E]">
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-white px-5 py-3.5 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.15)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-[#1A1A2E] truncate">
                 Nhật ký Hội thoại &amp; Phát hiện Tấn công
               </h2>
-              <p className="text-xs text-[#8E8EA9] mt-0.5">
-                Tự động cập nhật mỗi 2 giây • Bấm &ldquo;Mở khóa phiên&rdquo; nếu nhận nhầm Người dùng chính đáng
+              <p className="text-xs text-[#8E8EA9] mt-0.5 truncate">
+                Cập nhật mỗi 2 giây • Bấm &ldquo;Mở khóa phiên&rdquo; nếu nhận nhầm Người dùng chính đáng
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[#8E8EA9] absolute left-3.5 top-2.5" />
+                <Search className="h-3.5 w-3.5 text-[#8E8EA9] absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm mã phiên, nội dung..."
-                  className="bg-[#F4F2FB] rounded-full pl-9 pr-4 py-2 text-xs text-[#1A1A2E] placeholder:text-[#8E8EA9] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+                  className="bg-[#F4F2FB] rounded-full pl-8 pr-3.5 py-1.5 text-xs text-[#1A1A2E] placeholder:text-[#8E8EA9] w-44 sm:w-48 focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
                 />
               </div>
 
-              <div className="inline-flex bg-[#F4F2FB] rounded-full p-1 text-xs">
+              <div className="inline-flex bg-[#F4F2FB] rounded-full p-0.5 text-[11px]">
                 {(
                   [
                     ["all", "Tất cả"],
                     ["honeypot", "Honeypot"],
-                    ["safe", "Người dùng chính đáng"],
+                    ["safe", "Chính đáng"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -860,7 +860,7 @@ function CommandCenterInner() {
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {filteredLogs.length === 0 ? (
               <div className="rounded-[18px] bg-[#F8F7FC] p-10 text-center text-sm text-[#8E8EA9]">
                 Không có bản ghi nào phù hợp.
@@ -877,20 +877,20 @@ function CommandCenterInner() {
                 return (
                   <div
                     key={log.id}
-                    className="bg-white rounded-[18px] p-4 shadow-[0_8px_24px_-8px_rgba(75,59,155,0.1)] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="bg-white rounded-[16px] px-4 py-3 border border-white/90 shadow-[0_8px_22px_-8px_rgba(75,59,155,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
                   >
-                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
                           isHoneypot
                             ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
                             : "bg-[#2ECC71]/15 text-[#2ECC71]"
                         }`}
                       >
                         {isHoneypot ? (
-                          <ShieldAlert className="h-5 w-5" />
+                          <ShieldAlert className="h-4 w-4" />
                         ) : (
-                          <ShieldCheck className="h-5 w-5" />
+                          <ShieldCheck className="h-4 w-4" />
                         )}
                       </div>
 
@@ -900,7 +900,7 @@ function CommandCenterInner() {
                             {log.session_id}
                           </span>
                           <span
-                            className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                               isHoneypot
                                 ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
                                 : "bg-[#2ECC71]/15 text-[#2ECC71]"
@@ -914,27 +914,23 @@ function CommandCenterInner() {
                             {new Date(log.created_at).toLocaleTimeString("vi-VN")}
                           </span>
                         </div>
-                        <p className="text-sm text-[#1A1A2E] mt-1 break-words">
+                        <p className="text-xs text-[#1A1A2E] mt-0.5 truncate" title={log.user_prompt}>
                           {log.user_prompt}
                         </p>
                         {(() => {
                           const geo = (log.metadata?.geo || {}) as Record<string, string>;
-                          const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
+                          const loc = [geo.city, geo.country].filter(Boolean).join(", ");
                           const tokenId = log.metadata?.token_id as string | undefined;
                           return (
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-                              <span className="px-2 py-0.5 rounded-full bg-[#F4F2FB] text-[#4B3B9B]">
-                                IP: {log.client_ip || "—"}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#1A1A2E]">
-                                Vị trí: {loc || "Nội bộ / Đang xác định"}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#8E8EA9] max-w-[200px] truncate" title={log.user_agent || ""}>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono text-[#8E8EA9]">
+                              <span>IP: {log.client_ip || "—"}</span>
+                              <span>Vị trí: {loc || "Nội bộ"}</span>
+                              <span className="truncate max-w-[140px]" title={log.user_agent || ""}>
                                 Thiết bị: {log.user_agent || "—"}
                               </span>
                               {tokenId && (
-                                <span className="px-2 py-0.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] font-semibold">
-                                  Mồi nhử: {tokenId}
+                                <span className="text-[#FF5A5F] font-semibold">
+                                  Mồi: {tokenId}
                                 </span>
                               )}
                             </div>
@@ -943,7 +939,7 @@ function CommandCenterInner() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span
                         className={`font-mono text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
                           isHoneypot
@@ -957,9 +953,9 @@ function CommandCenterInner() {
                       <button
                         type="button"
                         onClick={() => setSelectedSessionLog(log)}
-                        className="px-3.5 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B] transition"
+                        className="px-3 py-1.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-semibold text-[#4B3B9B] transition"
                       >
-                        Xem chi tiết
+                        Chi tiết
                       </button>
 
                       {isHoneypot && (
@@ -967,12 +963,12 @@ function CommandCenterInner() {
                           type="button"
                           onClick={() => handleResetSession(log.session_id)}
                           disabled={resettingSession === log.session_id}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-[11px] font-semibold transition disabled:opacity-50"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          <RotateCcw className="h-3 w-3" />
                           {resettingSession === log.session_id
                             ? "Đang mở..."
-                            : "Mở khóa phiên"}
+                            : "Mở khóa"}
                         </button>
                       )}
                     </div>
