@@ -85,8 +85,10 @@ export default function LoginPage() {
             <span>3D Isometric Digital Twin Portal</span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] leading-snug pt-1">
-            Đăng nhập vào Hệ thống Bảo vệ AI
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] leading-[1.4] pt-1">
+            Đăng nhập vào
+            <br />
+            Hệ thống Bảo{"\u00A0"}vệ{"\u00A0"}AI
           </h1>
           <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
             Sử dụng tài khoản Google để quản lý dự án, giám sát Honeypot 3 tầng
