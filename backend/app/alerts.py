@@ -114,6 +114,17 @@ def _format_telegram_alert(
         if part
     ) or "—"
     now_vn = datetime.now(_VN_TZ).strftime("%H:%M:%S %d/%m/%Y")
+    fp = geo.get("fingerprint") if isinstance(geo.get("fingerprint"), dict) else {}
+    tool = str(fp.get("client_tool") or "")
+    lang = str(fp.get("accept_language") or "")
+    ref = str(fp.get("referer") or "")
+    extra_fp = ""
+    if tool:
+        extra_fp += f"\n• <b>Công cụ:</b> <code>{html.escape(tool)}</code>"
+    if lang and lang != "unknown":
+        extra_fp += f"\n• <b>Ngôn ngữ:</b> <code>{html.escape(lang[:60])}</code>"
+    if ref and ref != "direct":
+        extra_fp += f"\n• <b>Referer:</b> <code>{html.escape(ref[:100])}</code>"
 
     return (
         f"{badge}\n"
@@ -122,7 +133,8 @@ def _format_telegram_alert(
         f"• <b>Định danh:</b> {session_or_dev}\n"
         f"• <b>IP thật:</b> <code>{html.escape(ip)}</code>\n"
         f"• <b>Vị trí (GeoIP):</b> {html.escape(loc)}\n"
-        f"• <b>Thiết bị:</b> <code>{html.escape(ua)}</code>\n"
+        f"• <b>Thiết bị:</b> <code>{html.escape(ua)}</code>"
+        f"{extra_fp}\n"
         f"• <b>Thời gian:</b> {now_vn}"
     )
 

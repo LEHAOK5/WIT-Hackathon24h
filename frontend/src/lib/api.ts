@@ -8,6 +8,7 @@ import {
   DeviceStatusResponse,
   NotificationsResponse,
   Project,
+  SessionTimelineResponse,
 } from "./types";
 
 const STORAGE_DEVICE_ID = "witgate_device_id";
@@ -275,6 +276,16 @@ export async function testTelegramConnection(params?: {
         project_id: params?.projectId || undefined,
       }),
     }
+  );
+}
+
+export async function fetchSessionTimeline(
+  sessionId: string,
+  projectId?: string
+): Promise<SessionTimelineResponse> {
+  const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+  return requestJson<SessionTimelineResponse>(
+    `/admin/sessions/${encodeURIComponent(sessionId)}/timeline${qs}`
   );
 }
 

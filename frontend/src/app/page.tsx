@@ -21,10 +21,27 @@ import {
   fetchBannedDevices,
   fetchProjectCanaries,
   fetchProjectLogs,
+  fetchSessionTimeline,
   resetSession,
   unbanDevice,
 } from "@/lib/api";
-import { AttackLog, BannedDevice, CanaryToken } from "@/lib/types";
+import {
+  AttackLog,
+  BannedDevice,
+  CanaryToken,
+  SessionTimelineEvent,
+  SessionTimelineResponse,
+} from "@/lib/types";
+
+const DECOY_TYPE_BADGES: Record<string, { label: string; cls: string }> = {
+  HONEY_FILE_CSV: { label: "HONEY_FILE_CSV", cls: "bg-[#2ECC71]/15 text-[#15803D]" },
+  HONEY_FILE_JSON: { label: "HONEY_FILE_JSON", cls: "bg-[#38D9D6]/20 text-[#0F766E]" },
+  HONEY_FILE_ENV: { label: "HONEY_FILE_ENV", cls: "bg-[#F59E0B]/20 text-[#B45309]" },
+  HONEY_AWS_KEY: { label: "HONEY_AWS_KEY", cls: "bg-[#FF5A5F]/15 text-[#B91C1C]" },
+  HONEY_API_KEY: { label: "HONEY_API_KEY", cls: "bg-[#4B3B9B]/15 text-[#4B3B9B]" },
+  canary_url: { label: "CANARY_HTML", cls: "bg-[#FF5A5F]/15 text-[#B91C1C]" },
+  honey_api_key: { label: "HONEY_API_KEY", cls: "bg-[#4B3B9B]/15 text-[#4B3B9B]" },
+};
 import { usePortal } from "@/components/PortalContext";
 
 const ATTACK_TYPE_LABELS: Record<string, string> = {
@@ -211,6 +228,31 @@ function CommandCenterInner() {
   );
   const [selectedSessionId, setSelectedSessionId] =
     useState<string | null>(null);
+  const [timelineData, setTimelineData] =
+    useState<SessionTimelineResponse | null>(null);
+  const [loadingTimeline, setLoadingTimeline] = useState(false);
+
+  useEffect(() => {
+    if (!selectedSessionId) {
+      setTimelineData(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingTimeline(true);
+    fetchSessionTimeline(selectedSessionId, selectedProjectId)
+      .then((res) => {
+        if (!cancelled) setTimelineData(res);
+      })
+      .catch(() => {
+        if (!cancelled) setTimelineData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTimeline(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSessionId, selectedProjectId]);
 
   const telemetryCacheRef = useRef<
     Record<
@@ -1257,8 +1299,23 @@ function CommandCenterInner() {
                           }`}
                         >
                           <td className="py-3.5 px-4 align-top">
-                            <div className="font-mono font-bold text-[#1A1A2E]">
-                              {c.token_value}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono font-bold text-[#1A1A2E]">
+                                {c.token_value}
+                              </span>
+                              {(() => {
+                                const b = DECOY_TYPE_BADGES[c.token_type] || {
+                                  label: c.token_type,
+                                  cls: "bg-slate-100 text-slate-700",
+                                };
+                                return (
+                                  <span
+                                    className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${b.cls}`}
+                                  >
+                                    {b.label}
+                                  </span>
+                                );
+                              })()}
                             </div>
                             <div className="text-[11px] font-mono text-[#8E8EA9] mt-0.5">
                               Phiên: {c.session_id || "—"}
@@ -1420,7 +1477,7 @@ function CommandCenterInner() {
         </div>
       )}
 
-      {/* Session Detail Modal */}
+      {/* Attack Timeline & Forensics Modal */}
       {selectedSession && (
         <div
           className="fixed inset-0 z-50 bg-[#1A1A2E]/40 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1433,7 +1490,7 @@ function CommandCenterInner() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <div>
                 <h3 className="text-base font-bold text-[#1A1A2E]">
-                  Chi tiết Phiên:{" "}
+                  Attack Timeline &amp; Forensics:{" "}
                   <span className="font-mono text-[#4B3B9B]">
                     {selectedSession.session_id}
                   </span>
@@ -1453,99 +1510,172 @@ function CommandCenterInner() {
               </button>
             </div>
 
-            <div className="space-y-3 overflow-y-auto pr-1 flex-1">
-              <div className="space-y-2.5">
-                {selectedSession.messages.map((msg) => {
-                  const msgHoneypot =
-                    Boolean(msg.honeypot_response) ||
-                    msg.detection_source !== "none";
-                  const msgScore = Math.round((msg.confidence ?? 0.95) * 100);
-                  return (
-                    <div
-                      key={msg.id}
-                      className="rounded-[16px] bg-[#F8F7FC] border border-[#EDEAF8] p-3.5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span
-                          className={`font-bold px-2 py-0.5 rounded-full ${
-                            msgHoneypot
-                              ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
-                              : "bg-[#2ECC71]/15 text-[#2ECC71]"
-                          }`}
-                        >
-                          {msgHoneypot
-                            ? `Honeypot • ${
-                                ATTACK_TYPE_LABELS[msg.attack_type] ||
-                                msg.attack_type
-                              }`
-                            : "Người dùng chính đáng"}
-                        </span>
-                        <div className="flex items-center gap-2 font-mono text-[#8E8EA9]">
-                          <span>{msgScore}/100</span>
-                          <span>
-                            {new Date(msg.created_at).toLocaleTimeString(
-                              "vi-VN"
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="text-[10px] font-bold uppercase text-[#8E8EA9] mb-0.5">
-                          Người dùng
-                        </div>
-                        <p className="text-sm text-[#1A1A2E] whitespace-pre-wrap">
-                          {msg.user_prompt}
-                        </p>
-                      </div>
-
-                      {msg.honeypot_response && (
-                        <div className="bg-[#FF5A5F]/10 rounded-xl p-3">
-                          <div className="text-[10px] font-bold uppercase text-[#FF5A5F] mb-0.5">
-                            Phản hồi của AI Đóng Thế (Honeypot)
-                          </div>
-                          <p className="text-xs text-[#1A1A2E] whitespace-pre-wrap">
-                            {msg.honeypot_response}
-                          </p>
-                        </div>
-                      )}
+            <div className="space-y-4 overflow-y-auto pr-1 flex-1">
+              {/* Attacker Fingerprint Card */}
+              {(() => {
+                const fp = timelineData?.fingerprint;
+                const fpGeo = fp?.geo || {};
+                const fpLoc =
+                  [fpGeo.city, fpGeo.region, fpGeo.country]
+                    .filter(Boolean)
+                    .join(", ") ||
+                  selectedSession.geoLocation ||
+                  "Nội bộ / Đang xác định";
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F2FB] rounded-[16px] p-4 text-xs">
+                    <div className="sm:col-span-2 text-[11px] font-bold uppercase tracking-wider text-[#4B3B9B]">
+                      Attacker Fingerprint
                     </div>
-                  );
-                })}
-              </div>
+                    <div>
+                      <div className="text-[#8E8EA9] text-[11px]">Địa chỉ IP thật</div>
+                      <div className="font-mono font-bold text-[#1A1A2E]">
+                        {fp?.ip || selectedSession.clientIp}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[#8E8EA9] text-[11px]">Vị trí (GeoIP)</div>
+                      <div className="font-semibold text-[#1A1A2E]">
+                        {fpLoc} {fpGeo.org || selectedSession.geoOrg ? `(${fpGeo.org || selectedSession.geoOrg})` : ""}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[#8E8EA9] text-[11px]">Trình duyệt / Công cụ</div>
+                      <div className="font-mono font-semibold text-[#1A1A2E] break-all">
+                        {fp?.client_tool && fp.client_tool !== "—"
+                          ? `${fp.client_tool} • `
+                          : ""}
+                        {fp?.user_agent || selectedSession.userAgent}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[#8E8EA9] text-[11px]">Ngôn ngữ máy</div>
+                      <div className="font-mono text-[#1A1A2E]">
+                        {fp?.accept_language && fp.accept_language !== "—"
+                          ? fp.accept_language
+                          : "Chưa ghi nhận"}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F4F2FB] rounded-[16px] p-4 text-xs">
-                <div>
-                  <div className="text-[#8E8EA9] text-[11px]">Địa chỉ IP thật</div>
-                  <div className="font-mono font-bold text-[#1A1A2E]">
-                    {selectedSession.clientIp}
-                  </div>
+              {/* Vertical Attack Timeline */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                  Dòng thời gian tấn công (Vertical Timeline)
                 </div>
-                <div>
-                  <div className="text-[#8E8EA9] text-[11px]">
-                    Vị trí &amp; Nhà mạng
+
+                {loadingTimeline && !timelineData ? (
+                  <div className="p-6 text-center text-xs text-[#8E8EA9]">
+                    Đang tải dòng thời gian tấn công...
                   </div>
-                  <div className="font-semibold text-[#1A1A2E]">
-                    {selectedSession.geoLocation || "Nội bộ / Đang xác định"}{" "}
-                    {selectedSession.geoOrg ? `(${selectedSession.geoOrg})` : ""}
+                ) : (
+                  <div className="relative pl-6 border-l-2 border-[#EDEAF8] space-y-3 ml-2">
+                    {(timelineData?.timeline && timelineData.timeline.length > 0
+                      ? timelineData.timeline
+                      : (selectedSession.messages.map((msg) => ({
+                          id: msg.id,
+                          kind:
+                            Boolean(msg.honeypot_response) ||
+                            msg.detection_source !== "none"
+                              ? "honeypot_reply"
+                              : "user_probe",
+                          timestamp: msg.created_at,
+                          title:
+                            Boolean(msg.honeypot_response) ||
+                            msg.detection_source !== "none"
+                              ? `Dính bẫy Honeypot (${ATTACK_TYPE_LABELS[msg.attack_type] || msg.attack_type})`
+                              : "Hỏi dò (Người dùng chính đáng)",
+                          prompt: msg.user_prompt,
+                          response: msg.honeypot_response,
+                          risk_score: Math.round((msg.confidence ?? 0.95) * 100),
+                        })) as SessionTimelineEvent[])
+                    ).map((ev) => {
+                      const isCanary = ev.kind === "canary_triggered";
+                      const isTrap = ev.kind === "honeypot_reply";
+                      const badge = ev.token_type
+                        ? DECOY_TYPE_BADGES[ev.token_type]
+                        : null;
+                      return (
+                        <div key={ev.id} className="relative">
+                          <span
+                            className={`absolute -left-[31px] top-3 w-3.5 h-3.5 rounded-full border-2 border-white shadow-sm ${
+                              isCanary
+                                ? "bg-[#FF5A5F] animate-pulse"
+                                : isTrap
+                                ? "bg-[#F59E0B]"
+                                : "bg-[#2ECC71]"
+                            }`}
+                          />
+                          <div className="rounded-[16px] bg-[#F8F7FC] border border-[#EDEAF8] p-3.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`font-bold px-2 py-0.5 rounded-full ${
+                                    isCanary
+                                      ? "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                                      : isTrap
+                                      ? "bg-[#F59E0B]/15 text-[#B45309]"
+                                      : "bg-[#2ECC71]/15 text-[#2ECC71]"
+                                  }`}
+                                >
+                                  {ev.title}
+                                </span>
+                                {badge && (
+                                  <span
+                                    className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${badge.cls}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 font-mono text-[#8E8EA9]">
+                                {typeof ev.risk_score === "number" && (
+                                  <span>{ev.risk_score}/100</span>
+                                )}
+                                <span>
+                                  {new Date(ev.timestamp).toLocaleTimeString(
+                                    "vi-VN"
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+
+                            {ev.prompt && (
+                              <div>
+                                <div className="text-[10px] font-bold uppercase text-[#8E8EA9] mb-0.5">
+                                  Người dùng
+                                </div>
+                                <p className="text-xs text-[#1A1A2E] whitespace-pre-wrap">
+                                  {ev.prompt}
+                                </p>
+                              </div>
+                            )}
+
+                            {ev.response && (
+                              <div className="bg-[#FF5A5F]/10 rounded-xl p-2.5">
+                                <div className="text-[10px] font-bold uppercase text-[#FF5A5F] mb-0.5">
+                                  Phản hồi của AI Đóng Thế (Honeypot)
+                                </div>
+                                <p className="text-xs text-[#1A1A2E] whitespace-pre-wrap">
+                                  {ev.response}
+                                </p>
+                              </div>
+                            )}
+
+                            {isCanary && (
+                              <div className="text-[11px] font-mono text-[#FF5A5F] font-semibold">
+                                IP: {ev.ip || "—"} • Công cụ:{" "}
+                                {ev.fingerprint?.client_tool || "—"} • Kích hoạt{" "}
+                                {ev.triggered_count || 1}x
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="sm:col-span-2">
-                  <div className="text-[#8E8EA9] text-[11px]">
-                    Thiết bị / Trình duyệt
-                  </div>
-                  <div className="font-mono text-[#1A1A2E] break-all">
-                    {selectedSession.userAgent}
-                  </div>
-                </div>
-                <div className="sm:col-span-2">
-                  <div className="text-[#8E8EA9] text-[11px]">Mồi nhử đã gắn</div>
-                  <div className="font-mono font-semibold text-[#4B3B9B]">
-                    {selectedSession.tokens.length > 0
-                      ? selectedSession.tokens.join(" • ")
-                      : "Không (Phiên người dùng chính đáng)"}
-                  </div>
-                </div>
+                )}
               </div>
             </div>
 

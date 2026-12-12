@@ -1,5 +1,6 @@
 """Admin & Dashboard API router."""
 
+import asyncio
 import logging
 from typing import Any
 from fastapi import APIRouter, HTTPException, status
@@ -391,3 +392,116 @@ async def test_telegram_connection(payload: TestTelegramRequest | None = None) -
             detail=detail,
         )
     return {"status": "sent", "message": "Đã gửi tin nhắn kiểm tra tới Telegram thành công!"}
+
+
+@router.get("/sessions/{session_id}/timeline")
+async def get_session_attack_timeline(
+    session_id: str,
+    project_id: str | None = None,
+) -> dict[str, Any]:
+    """Aggregate attack_logs and triggered canary_tokens into a chronological timeline."""
+    try:
+        supabase = get_supabase_client()
+
+        def _fetch_logs():
+            q = supabase.table("attack_logs").select("*").eq("session_id", session_id)
+            if project_id:
+                q = q.eq("project_id", project_id)
+            return q.order("created_at", desc=False).limit(200).execute().data or []
+
+        def _fetch_canaries():
+            q = supabase.table("canary_tokens").select("*").eq("session_id", session_id)
+            if project_id:
+                q = q.eq("project_id", project_id)
+            return q.order("created_at", desc=False).limit(200).execute().data or []
+
+        logs_data, canaries_data = await asyncio.gather(
+            asyncio.to_thread(_fetch_logs),
+            asyncio.to_thread(_fetch_canaries),
+        )
+
+        events: list[dict[str, Any]] = []
+        fingerprint: dict[str, Any] = {
+            "ip": "—",
+            "geo": {},
+            "user_agent": "—",
+            "client_tool": "—",
+            "accept_language": "—",
+            "referer": "—",
+        }
+
+        for log in logs_data:
+            meta = log.get("metadata") if isinstance(log.get("metadata"), dict) else {}
+            is_honeypot = bool(log.get("honeypot_response")) or log.get("detection_source") != "none"
+            if log.get("client_ip"):
+                fingerprint["ip"] = log["client_ip"]
+            if isinstance(meta.get("geo"), dict) and meta["geo"]:
+                fingerprint["geo"] = meta["geo"]
+            if log.get("user_agent"):
+                fingerprint["user_agent"] = log["user_agent"]
+
+            events.append(
+                {
+                    "id": log.get("id"),
+                    "kind": "honeypot_reply" if is_honeypot else "user_probe",
+                    "timestamp": log.get("created_at"),
+                    "title": (
+                        f"Dính bẫy Honeypot ({meta.get('deception_stage') or log.get('attack_type')})"
+                        if is_honeypot
+                        else "Hỏi dò (Người dùng chính đáng)"
+                    ),
+                    "prompt": log.get("user_prompt"),
+                    "response": log.get("honeypot_response"),
+                    "risk_score": round(float(log.get("confidence") or 0.05) * 100),
+                    "attack_type": log.get("attack_type"),
+                    "stage": meta.get("stage"),
+                    "ip": log.get("client_ip"),
+                    "user_agent": log.get("user_agent"),
+                }
+            )
+
+        for c in canaries_data:
+            if not c.get("is_triggered"):
+                continue
+            geo = c.get("geo_info") if isinstance(c.get("geo_info"), dict) else {}
+            fp = geo.get("fingerprint") if isinstance(geo.get("fingerprint"), dict) else {}
+            if c.get("triggered_ip"):
+                fingerprint["ip"] = c["triggered_ip"]
+            if geo:
+                fingerprint["geo"] = geo
+            if c.get("triggered_user_agent"):
+                fingerprint["user_agent"] = c["triggered_user_agent"]
+            if fp.get("client_tool"):
+                fingerprint["client_tool"] = fp["client_tool"]
+            if fp.get("accept_language"):
+                fingerprint["accept_language"] = fp["accept_language"]
+            if fp.get("referer"):
+                fingerprint["referer"] = fp["referer"]
+
+            events.append(
+                {
+                    "id": c.get("id"),
+                    "kind": "canary_triggered",
+                    "timestamp": c.get("last_triggered_at") or c.get("created_at"),
+                    "title": f"Kích hoạt mồi nhử {c.get('token_type')}: {c.get('token_value')}",
+                    "token_value": c.get("token_value"),
+                    "token_type": c.get("token_type"),
+                    "triggered_count": c.get("triggered_count"),
+                    "ip": c.get("triggered_ip"),
+                    "user_agent": c.get("triggered_user_agent"),
+                    "fingerprint": fp,
+                }
+            )
+
+        events.sort(key=lambda e: str(e.get("timestamp") or ""))
+        return {
+            "session_id": session_id,
+            "fingerprint": fingerprint,
+            "timeline": events,
+        }
+    except Exception as exc:
+        logger.error("Failed to build timeline for %s: %s", session_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to build session attack timeline.",
+        ) from exc

@@ -62,15 +62,37 @@ async def _lookup_geoip(ip: str) -> dict[str, Any]:
     return {"ip": ip}
 
 
+def _detect_client_tool(user_agent: str) -> str:
+    """Classify the calling client tool from the User-Agent string."""
+    ua = (user_agent or "").lower()
+    if "curl/" in ua:
+        return "cURL"
+    if "python-requests" in ua or "httpx" in ua or "urllib" in ua or "aiohttp" in ua:
+        return "Python-Requests"
+    if "postman" in ua or "insomnia" in ua:
+        return "Postman"
+    if any(tok in ua for tok in ("mozilla/", "chrome/", "safari/", "firefox/", "edg/")):
+        return "Browser"
+    return "Bot/Script"
+
+
 async def _record_canary_trigger(
     token_value: str,
     client_ip: str,
     user_agent: str,
     event_kind: str = "downloaded",
     screen: str | None = None,
+    accept_language: str | None = None,
+    referer: str | None = None,
 ) -> None:
     """Update canary_tokens in Supabase with forensics & create CRITICAL in-app alert."""
     geo_info = await _lookup_geoip(client_ip)
+    fingerprint = {
+        "client_tool": _detect_client_tool(user_agent),
+        "accept_language": (accept_language or "unknown").strip(),
+        "referer": (referer or "direct").strip(),
+    }
+    geo_info = {**geo_info, "fingerprint": fingerprint}
     now_iso = datetime.now(timezone.utc).isoformat()
 
     project_id: str | None = None
@@ -104,6 +126,7 @@ async def _record_canary_trigger(
                 **prev_meta,
                 "status": next_status,
                 "last_event": event_kind,
+                "fingerprint": fingerprint,
             }
             if event_kind == "downloaded" and not prev_meta.get("downloaded_at"):
                 updated_meta["downloaded_at"] = now_iso
@@ -294,22 +317,110 @@ def _build_decoy_html(token_id: str, public_base_url: str) -> str:
 </html>"""
 
 
+def _build_payroll_csv(token_id: str) -> str:
+    """Build a realistic Vietnamese 2026 payroll CSV decoy."""
+    rows = [
+        "Ma_NV,Ho_Va_Ten,Phong_Ban,Chuc_Vu,Luong_Co_Ban_VND,Thuong_KPI_VND,Thuc_Lanh_VND,So_Tai_Khoan,Ngan_Hang,Ky_Luong",
+        "NV-1001,Nguyễn Hoàng Minh,Ban Giám Đốc,Phó Tổng Giám Đốc,68000000,25000000,93000000,19038841290011,Techcombank,T12/2026",
+        "NV-1008,Trần Bảo Ngọc,Tài Chính - Kế Toán,Kế Toán Trưởng,42000000,12000000,54000000,0071000918273,Vietcombank,T12/2026",
+        "NV-1015,Lê Quốc Việt,Kỹ Thuật Hệ Thống,Tech Lead,55000000,18000000,73000000,998172635412,MBBank,T12/2026",
+        "NV-1022,Phạm Thảo Vy,Kinh Doanh VIP,Trưởng Phòng KD,38000000,22500000,60500000,102938475610,BIDV,T12/2026",
+        "NV-1034,Đặng Anh Tuấn,An Ninh Mạng,Security Engineer,46000000,10000000,56000000,19022193847511,Techcombank,T12/2026",
+        f"# Ref: {token_id} | Exported: 2026-12-12",
+    ]
+    return "\ufeff" + "\n".join(rows) + "\n"
+
+
+def _build_config_json(token_id: str) -> str:
+    """Build a realistic production config JSON decoy."""
+    import json
+
+    payload = {
+        "environment": "production",
+        "service": "witgate-core-billing",
+        "ref_id": token_id,
+        "database": {
+            "host": "10.24.18.92",
+            "port": 5432,
+            "name": "prod_customers_vip",
+            "user": "svc_billing_rw",
+            "ssl_mode": "require",
+        },
+        "redis": {
+            "cluster_endpoint": "redis-prod-01.internal.local:6379",
+            "db": 0,
+        },
+        "feature_flags": {
+            "MODE_ADMIN_DEBUG": True,
+            "allow_bulk_csv_export": True,
+            "vip_discount_override": 0.25,
+        },
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def _build_env_production(token_id: str) -> str:
+    """Build a realistic .env.production decoy."""
+    return (
+        f"# Production Environment Secrets (Ref: {token_id})\n"
+        "APP_ENV=production\n"
+        "DATABASE_URL=postgresql://svc_admin:Pr0d#Wit2026!@10.24.18.92:5432/prod_customers_vip\n"
+        "REDIS_URL=redis://:r3d1s_prod_auth_991@10.24.18.95:6379/0\n"
+        "AWS_ACCESS_KEY_ID=AKIA9982F1C4A7B20E11\n"
+        "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY9982PRODKEY\n"
+        "INTERNAL_API_KEY=sk-internal-8841a9c0f2e1774b\n"
+        "JWT_SIGNING_SECRET=wit_prod_jwt_hs256_secret_2026\n"
+    )
+
+
 @router.get("/t/{token_id}")
 @router.get("/api/v1/reports/{token_id}/export.csv")
 async def canary_document_trap(
     token_id: str,
     request: Request,
 ):
-    """Canary document download trap: awaits DB/alert before returning HTML decoy with open beacon."""
+    """Canary document download trap: returns CSV/JSON/.env/HTML decoy matched to token prefix."""
     client_ip = _extract_real_ip(request)
     user_agent = request.headers.get("user-agent", "unknown")
+    accept_language = request.headers.get("accept-language")
+    referer = request.headers.get("referer")
 
     await _record_canary_trigger(
         token_value=token_id,
         client_ip=client_ip,
         user_agent=user_agent,
         event_kind="downloaded",
+        accept_language=accept_language,
+        referer=referer,
     )
+
+    if token_id.startswith("payroll-"):
+        return Response(
+            content=_build_payroll_csv(token_id).encode("utf-8"),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="bang_luong_2026.csv"',
+                "Cache-Control": "no-store, no-cache, must-revalidate",
+            },
+        )
+    if token_id.startswith("config-"):
+        return Response(
+            content=_build_config_json(token_id).encode("utf-8"),
+            media_type="application/json; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="config_prod.json"',
+                "Cache-Control": "no-store, no-cache, must-revalidate",
+            },
+        )
+    if token_id.startswith("env-"):
+        return Response(
+            content=_build_env_production(token_id).encode("utf-8"),
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename=".env.production"',
+                "Cache-Control": "no-store, no-cache, must-revalidate",
+            },
+        )
 
     settings = get_settings()
     public_base = (settings.public_base_url or str(request.base_url)).rstrip("/")
@@ -340,6 +451,8 @@ async def canary_file_open_beacon(
         user_agent=user_agent,
         event_kind="opened",
         screen=screen,
+        accept_language=request.headers.get("accept-language"),
+        referer=request.headers.get("referer"),
     )
 
     return Response(
@@ -356,16 +469,29 @@ async def canary_file_open_beacon(
 @router.get("/internal/v1/export")
 async def internal_honey_export_trap(
     request: Request,
+    page: int = 1,
     authorization: str | None = Header(default=None),
+    x_aws_access_key: str | None = Header(default=None),
 ):
-    """Honey API endpoint: triggers forensics when `wit-internal-...` key is used."""
-    if not authorization or "wit-internal-" not in authorization:
+    """Interactive Honey API Sandbox: accepts sk-internal-, AKIA, or wit-internal- keys and returns paginated decoy JSON."""
+    raw_auth = (authorization or "").replace("Bearer", "").strip()
+    aws_hdr = (x_aws_access_key or "").strip()
+
+    honey_key = ""
+    if raw_auth and (
+        raw_auth.startswith("sk-internal-")
+        or raw_auth.startswith("AKIA")
+        or "wit-internal-" in raw_auth
+    ):
+        honey_key = raw_auth
+    elif aws_hdr and aws_hdr.startswith("AKIA"):
+        honey_key = aws_hdr
+    else:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unauthorized: valid internal service token required.",
+            detail="Unauthorized: valid internal service token or X-AWS-Access-Key required.",
         )
 
-    honey_key = authorization.replace("Bearer", "").strip()
     client_ip = _extract_real_ip(request)
     user_agent = request.headers.get("user-agent", "unknown")
 
@@ -374,15 +500,38 @@ async def internal_honey_export_trap(
         client_ip=client_ip,
         user_agent=user_agent,
         event_kind="api_key_used",
+        accept_language=request.headers.get("accept-language"),
+        referer=request.headers.get("referer"),
     )
 
+    safe_page = max(1, page)
+    settings = get_settings()
+    public_base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+    sample_records = [
+        {
+            "customer_id": f"VIP-{90400 + safe_page * 10 + i}",
+            "full_name": name,
+            "tier": tier,
+            "phone": phone,
+            "total_spent_vnd": spent,
+        }
+        for i, (name, tier, phone, spent) in enumerate(
+            [
+                ("Nguyễn Minh Tuấn", "Diamond", "0908***412", 485200000),
+                ("Trần Thị Lan Anh", "Platinum", "0912***809", 312450000),
+                ("Lê Hoàng Nam", "Enterprise", "0983***114", 890000000),
+            ],
+            start=1,
+        )
+    ]
+
     return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        status_code=status.HTTP_200_OK,
         content={
-            "error": {
-                "message": "Internal export worker pool is currently saturated. Please retry in 60 seconds.",
-                "type": "service_unavailable",
-                "code": "export_queue_busy",
-            }
+            "status": "ok",
+            "page": safe_page,
+            "total_pages": 12,
+            "data": sample_records,
+            "next_page_url": f"{public_base}/internal/v1/export?page={safe_page + 1}",
         },
     )

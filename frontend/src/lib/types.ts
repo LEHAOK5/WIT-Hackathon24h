@@ -130,3 +130,38 @@ export interface DeviceStatusResponse {
   device_id: string;
   ip: string;
 }
+
+export interface SessionTimelineEvent {
+  id: string;
+  kind: "user_probe" | "honeypot_reply" | "canary_triggered" | string;
+  timestamp: string;
+  title: string;
+  prompt?: string | null;
+  response?: string | null;
+  risk_score?: number;
+  attack_type?: string;
+  stage?: number | null;
+  token_value?: string;
+  token_type?: string;
+  triggered_count?: number;
+  ip?: string | null;
+  user_agent?: string | null;
+  fingerprint?: {
+    client_tool?: string;
+    accept_language?: string;
+    referer?: string;
+  };
+}
+
+export interface SessionTimelineResponse {
+  session_id: string;
+  fingerprint: {
+    ip: string;
+    geo: GeoInfo;
+    user_agent: string;
+    client_tool: string;
+    accept_language: string;
+    referer: string;
+  };
+  timeline: SessionTimelineEvent[];
+}
