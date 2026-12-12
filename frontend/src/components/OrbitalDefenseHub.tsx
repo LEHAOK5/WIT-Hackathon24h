@@ -70,7 +70,7 @@ const HUB_NODES: HubNode[] = [
 // Coordinates in a 520x520 SVG viewBox centered at (260, 260)
 const CX = 260;
 const CY = 260;
-const ORBIT_R = 178;
+const ORBIT_R = 174;
 
 function getNodePos(angleDeg: number, radius = ORBIT_R) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;

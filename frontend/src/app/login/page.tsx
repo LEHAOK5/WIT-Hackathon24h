@@ -21,6 +21,7 @@ import {
 import { usePortal } from "@/components/PortalContext";
 import { TechBackground } from "@/components/TechBackground";
 import { DefenseFunnelDiagram } from "@/components/landing/DefenseFunnelDiagram";
+import { OrbitalDefenseHub } from "@/components/OrbitalDefenseHub";
 import {
   getSupabaseBrowserClient,
   isSupabaseOAuthConfigured,
@@ -229,14 +230,15 @@ export default function LoginPage() {
               NỀN TẢNG BẢO MẬT AI CHO DOANH NGHIỆP
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-[50px] font-extrabold tracking-tight text-[#0F172A] leading-[1.12]">
+            <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-[-0.01em] text-[#0F172A] leading-[1.24]">
               Xây dựng hệ thống AI{" "}
+              <br className="hidden sm:block" />
               <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
                 an toàn trước mọi cuộc tấn công.
               </span>
             </h1>
 
-            <p className="text-base text-[#475569] leading-relaxed max-w-2xl">
+            <p className="text-base text-[#475569] leading-[1.7] max-w-2xl">
               WIT-Gate kết hợp{" "}
               <strong className="text-[#0F172A]">
                 AI Reverse Proxy, Honeypot 3 tầng, Canary Forensics
@@ -369,19 +371,20 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* SECTION 2: COMPREHENSIVE SOLUTIONS */}
+      {/* SECTION 2: COMPREHENSIVE SOLUTIONS + ORBITAL AI HUB */}
       <section
         id="solutions"
-        className="bg-[#F8FAFC] border-y border-slate-200/70 py-16 sm:py-20 px-4 sm:px-6 lg:px-8"
+        className="bg-[#F8FAFC] border-y border-slate-200/70 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden"
       >
         <div className="max-w-[1290px] mx-auto space-y-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pl-0 sm:pl-4">
             <div className="space-y-3 max-w-3xl">
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
                 GIẢI PHÁP TOÀN DIỆN CHO HỆ THỐNG AI
               </span>
-              <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0F172A] leading-[1.2] text-balance">
-                4 trụ cột bảo vệ trong{" "}
+              <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-[-0.01em] text-[#0F172A] leading-[1.28]">
+                4 trụ cột bảo vệ trong
+                <br className="hidden sm:block" />{" "}
                 <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
                   một nền tảng thống{"\u00A0"}nhất
                 </span>
@@ -397,53 +400,57 @@ export default function LoginPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {CORE_SOLUTIONS.map((sol) => {
-              const Icon = sol.icon;
-              return (
-                <div
-                  key={sol.code}
-                  className="h-full rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-7 shadow-[0_6px_24px_rgba(21,101,192,0.05)] hover:shadow-[0_12px_32px_rgba(54,93,255,0.1)] hover:border-[#365DFF]/40 transition-all flex flex-col justify-between gap-5"
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-full bg-[#EEF2FF] text-[#365DFF] flex items-center justify-center shrink-0">
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <div className="text-[11px] font-mono font-bold text-[#365DFF] tracking-wider">
-                            PILLAR {sol.code}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-5">
+              {CORE_SOLUTIONS.map((sol) => {
+                const Icon = sol.icon;
+                return (
+                  <div
+                    key={sol.code}
+                    className="h-full rounded-2xl bg-white border border-slate-200/90 p-6 shadow-[0_6px_24px_rgba(21,101,192,0.05)] hover:shadow-[0_12px_32px_rgba(54,93,255,0.1)] hover:border-[#365DFF]/40 transition-all flex flex-col justify-between gap-5"
+                  >
+                    <div className="space-y-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-[#EEF2FF] text-[#365DFF] flex items-center justify-center shrink-0">
+                            <Icon className="h-5 w-5" />
                           </div>
-                          <h3 className="text-lg font-extrabold text-[#0F172A]">
-                            {sol.title}
-                          </h3>
+                          <div>
+                            <div className="text-[10px] font-mono font-bold text-[#365DFF] tracking-wider">
+                              PILLAR {sol.code}
+                            </div>
+                            <h3 className="text-base font-extrabold text-[#0F172A] leading-snug">
+                              {sol.title}
+                            </h3>
+                          </div>
                         </div>
                       </div>
-                      <span className="text-xs font-mono font-bold text-slate-300">
-                        {sol.code}
-                      </span>
+
+                      <p className="text-xs sm:text-sm text-[#475569] leading-[1.65]">
+                        {sol.desc}
+                      </p>
                     </div>
 
-                    <p className="text-sm text-[#475569] leading-relaxed">
-                      {sol.desc}
-                    </p>
+                    <div className="pt-3.5 border-t border-slate-100 flex flex-wrap gap-1.5">
+                      {sol.points.map((pt) => (
+                        <span
+                          key={pt}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200/80 text-[11px] font-semibold text-[#334155]"
+                        >
+                          <CheckCircle2 className="h-3 w-3 text-[#365DFF] shrink-0" />
+                          <span>{pt}</span>
+                        </span>
+                      ))}
+                    </div>
                   </div>
+                );
+              })}
+            </div>
 
-                  <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-2">
-                    {sol.points.map((pt) => (
-                      <span
-                        key={pt}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200/80 text-xs font-semibold text-[#334155]"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#365DFF] shrink-0" />
-                        <span>{pt}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+            {/* Right: Orbital AI Hub (Image 5 style) */}
+            <div className="lg:col-span-5">
+              <OrbitalDefenseHub />
+            </div>
           </div>
         </div>
       </section>
@@ -457,15 +464,15 @@ export default function LoginPage() {
           <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF2FF] text-[#365DFF] text-[11px] font-mono font-bold uppercase tracking-widest">
             WIT-GATE DEFENSE SYSTEM
           </span>
-          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0F172A] leading-[1.2] text-balance">
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-[-0.01em] text-[#0F172A] leading-[1.28]">
             Quy trình vận hành{" "}
             <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
               chuẩn hóa 4{"\u00A0"}bước
             </span>
           </h2>
-          <p className="text-sm sm:text-base text-[#64748B] max-w-2xl mx-auto leading-relaxed">
-            Tự động hóa hoàn toàn từ khâu phát hiện ý định tấn công đến khi khóa
-            cứng thiết bị trên toàn bộ website.
+          <p className="text-sm sm:text-base text-[#64748B] max-w-2xl mx-auto leading-[1.7]">
+            Tự động hóa hoàn toàn từ khâu phát hiện ý định tấn công
+            <br className="hidden sm:block" /> đến khi khóa cứng thiết bị trên toàn bộ website.
           </p>
         </div>
 
@@ -509,15 +516,17 @@ export default function LoginPage() {
             <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-mono font-bold uppercase tracking-widest text-white">
               SẴN SÀNG TRIỂN KHAI NGAY
             </span>
-            <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold leading-[1.2] text-balance">
-              Nhận lá chắn bảo mật phù hợp cho hệ thống AI của{"\u00A0"}bạn.
+            <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-[-0.01em] leading-[1.26]">
+              Nhận lá chắn bảo mật phù hợp
+              <br className="hidden sm:block" /> cho hệ thống AI của{"\u00A0"}bạn.
             </h2>
-            <p className="text-sm sm:text-base text-white/90 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-base text-white/90 max-w-2xl leading-[1.75]">
               Đăng nhập bằng Google để tạo dự án đầu tiên, nhận khóa{" "}
               <code className="font-mono font-bold bg-white/15 px-1.5 py-0.5 rounded text-white">
                 wit-live-...
               </code>
-              , lấy thẻ{" "}
+              ,
+              <br className="hidden sm:block" /> lấy thẻ{" "}
               <code className="font-mono font-bold bg-white/15 px-1.5 py-0.5 rounded text-white">
                 guard.js
               </code>{" "}
