@@ -367,6 +367,26 @@ export function NotificationCenter() {
                                   {loc}
                                 </span>
                               )}
+                              {item.metadata?.screen && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#EDEAF8] text-[#4B3B9B]">
+                                  Màn hình: {item.metadata.screen}
+                                </span>
+                              )}
+                              {item.metadata?.triggered_at && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FF5A5F]/10 text-[#FF5A5F]">
+                                  {new Date(
+                                    item.metadata.triggered_at
+                                  ).toLocaleString("vi-VN", {
+                                    timeZone: "Asia/Ho_Chi_Minh",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    second: "2-digit",
+                                    day: "2-digit",
+                                    month: "2-digit",
+                                    year: "numeric",
+                                  })}
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>

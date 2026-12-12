@@ -486,9 +486,9 @@ export default function PlaygroundPage() {
                 2. Sập bẫy
               </div>
               <div
-                className={`py-1.5 rounded-full ${
+                className={`py-1.5 rounded-full transition-all ${
                   defenseState === "CANARY_TRIGGERED"
-                    ? "bg-white text-[#FF5A5F] shadow-sm animate-pulse"
+                    ? "bg-[#FF5A5F] text-white shadow-md animate-pulse"
                     : "text-[#8E8EA9]"
                 }`}
               >
@@ -513,19 +513,50 @@ export default function PlaygroundPage() {
               </div>
             )}
 
-            {triggeredCanaries.length > 0 && (
-              <div className="mt-2.5 rounded-xl bg-white p-3 text-xs space-y-0.5 shadow-sm">
-                <div className="font-bold text-[#FF5A5F]">
-                  Dấu vết vừa thu thập:
+            {triggeredCanaries.length > 0 && (() => {
+              const c = triggeredCanaries[0];
+              const meta = c.metadata || {};
+              const geo = meta.open_geo || c.geo_info || {};
+              const loc = [geo.city, geo.region, geo.country].filter(Boolean).join(", ");
+              const openTs = meta.opened_at || c.last_triggered_at;
+              const formattedOpen = openTs
+                ? `${new Date(openTs).toLocaleTimeString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false,
+                  })} ${new Date(openTs).toLocaleDateString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })}`
+                : "—";
+              return (
+                <div className="mt-2.5 rounded-xl bg-white border border-[#FF5A5F]/30 p-3.5 text-xs space-y-1 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#FF5A5F]">
+                      Dấu vết vừa thu thập:
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-[10px] font-bold">
+                      {meta.status === "opened" ? "Đã mở tệp" : "Đã tải tệp"}
+                    </span>
+                  </div>
+                  <div className="font-mono font-semibold text-[#1A1A2E]">
+                    IP thật: {meta.open_ip || c.triggered_ip || "unknown"}
+                    {loc ? ` (${loc})` : ""}
+                  </div>
+                  <div className="text-[#8E8EA9] break-words">
+                    Thiết bị: {meta.open_user_agent || c.triggered_user_agent || "unknown"}
+                    {meta.screen ? ` • Màn hình: ${meta.screen}` : ""}
+                  </div>
+                  <div className="font-mono text-[11px] text-[#4B3B9B] font-semibold">
+                    Thời điểm mở tệp: {formattedOpen}
+                  </div>
                 </div>
-                <div className="font-mono text-[#1A1A2E]">
-                  IP thật: {triggeredCanaries[0].triggered_ip || "unknown"}
-                </div>
-                <div className="text-[#8E8EA9] truncate">
-                  Thiết bị: {triggeredCanaries[0].triggered_user_agent || "unknown"}
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* 3 Quick-Test Prompt Cards */}

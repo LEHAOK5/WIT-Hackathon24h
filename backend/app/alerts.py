@@ -104,19 +104,35 @@ async def notify_canary_triggered(
     client_ip: str = "unknown",
     user_agent: str = "unknown",
     geo: dict[str, Any] | None = None,
+    event_kind: str = "downloaded",
+    screen: str | None = None,
+    triggered_at: str | None = None,
 ) -> dict[str, Any] | None:
-    """Create a CRITICAL notification when an attacker triggers a Canary Token."""
+    """Create a CRITICAL notification when an attacker downloads or opens a Canary Token."""
     geo = geo or {}
     location = ", ".join(
         str(v) for v in (geo.get("city"), geo.get("region"), geo.get("country")) if v
     )
     loc_text = f" tại {location}" if location else ""
-    trap_kind = "liên kết báo cáo giả" if token_type == "canary_url" else "khóa API nội bộ giả"
 
-    title = f"[{project_name}] Kẻ tấn công đã cắn mồi!"
-    message = (
-        f"Đã ghi nhận truy cập vào {trap_kind} ({token_value}) từ IP {client_ip}{loc_text}."
-    )
+    if event_kind == "opened":
+        title = "🔥 CANARY MỞ TỆP: Hacker vừa mở báo cáo giả!"
+        screen_part = f" • Màn hình: {screen}" if screen else ""
+        message = (
+            f"[{project_name}] Tệp mồi {token_value} vừa được mở từ IP {client_ip}{loc_text}"
+            f"{screen_part} • Thiết bị: {user_agent[:100]}"
+        )
+    elif event_kind == "api_key_used":
+        title = "🚨 Hacker đã sử dụng khóa API mồi nhử!"
+        message = (
+            f"[{project_name}] Đã phát hiện truy cập bằng khóa giả {token_value} từ IP {client_ip}{loc_text}."
+        )
+    else:
+        title = "🚨 Hacker đã tải tệp mồi nhử!"
+        message = (
+            f"[{project_name}] Kẻ tấn công đã bấm tải tệp mồi {token_value} từ IP {client_ip}{loc_text}."
+        )
+
     return await create_alert(
         project_id=project_id,
         severity="CRITICAL",
@@ -129,5 +145,8 @@ async def notify_canary_triggered(
             "session_id": session_id,
             "token_id": token_value,
             "token_type": token_type,
+            "event_kind": event_kind,
+            "screen": screen,
+            "triggered_at": triggered_at,
         },
     )

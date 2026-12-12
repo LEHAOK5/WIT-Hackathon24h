@@ -52,6 +52,18 @@ export interface GeoInfo {
   loc?: string;
 }
 
+export interface CanaryTokenMetadata {
+  status?: "downloaded" | "opened" | "api_key_used" | string;
+  last_event?: string;
+  downloaded_at?: string;
+  opened_at?: string;
+  screen?: string;
+  open_ip?: string;
+  open_user_agent?: string;
+  open_geo?: GeoInfo;
+  [key: string]: unknown;
+}
+
 export interface CanaryToken {
   id: string;
   project_id: string;
@@ -65,6 +77,7 @@ export interface CanaryToken {
   triggered_user_agent: string | null;
   geo_info: GeoInfo | null;
   last_triggered_at: string | null;
+  metadata?: CanaryTokenMetadata | null;
   created_at: string;
 }
 
@@ -81,6 +94,9 @@ export interface NotificationMetadata {
   token_id?: string | null;
   attack_type?: string;
   token_type?: string;
+  event_kind?: string;
+  screen?: string | null;
+  triggered_at?: string | null;
 }
 
 export interface NotificationItem {

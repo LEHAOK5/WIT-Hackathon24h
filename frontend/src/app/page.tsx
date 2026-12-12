@@ -1072,65 +1072,131 @@ function CommandCenterInner() {
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
             {canaries.length === 0 ? (
-              <div className="rounded-[18px] bg-[#F8F7FC] p-10 text-center text-sm text-[#8E8EA9]">
+              <div className="p-10 text-center text-sm text-[#8E8EA9]">
                 Chưa có mồi nhử nào được phát hành.
               </div>
             ) : (
-              canaries.map((c) => {
-                const geo = c.geo_info || {};
-                const loc = [geo.city, geo.region, geo.country]
-                  .filter(Boolean)
-                  .join(", ");
-                return (
-                  <div
-                    key={c.id}
-                    className={`rounded-[18px] p-4 shadow-[0_8px_24px_-8px_rgba(75,59,155,0.1)] flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                      c.is_triggered
-                        ? "bg-[#FF5A5F]/10 border border-dashed border-[#FF5A5F]/50"
-                        : "bg-white"
-                    }`}
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                            c.is_triggered
-                              ? "bg-[#FF5A5F] text-white animate-pulse"
-                              : "bg-[#38D9D6]/20 text-[#105E62]"
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                      <th className="py-3.5 px-4">Token ID</th>
+                      <th className="py-3.5 px-4">Trạng thái</th>
+                      <th className="py-3.5 px-4">IP thật &amp; Vị trí (GeoIP)</th>
+                      <th className="py-3.5 px-4">Thiết bị (User-Agent)</th>
+                      <th className="py-3.5 px-4">Thời điểm mở tệp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                    {canaries.map((c) => {
+                      const meta = c.metadata || {};
+                      const geo = meta.open_geo || c.geo_info || {};
+                      const loc = [geo.city, geo.region, geo.country]
+                        .filter(Boolean)
+                        .join(", ");
+                      const isOpened = meta.status === "opened" || Boolean(meta.opened_at);
+                      const isDownloaded = c.is_triggered && !isOpened;
+                      const openTimestamp = meta.opened_at || c.last_triggered_at;
+                      const formattedTime = openTimestamp
+                        ? (() => {
+                            const d = new Date(openTimestamp);
+                            const t = d.toLocaleTimeString("vi-VN", {
+                              timeZone: "Asia/Ho_Chi_Minh",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              second: "2-digit",
+                              hour12: false,
+                            });
+                            const dt = d.toLocaleDateString("vi-VN", {
+                              timeZone: "Asia/Ho_Chi_Minh",
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                            });
+                            return `${t} ${dt}`;
+                          })()
+                        : "—";
+
+                      return (
+                        <tr
+                          key={c.id}
+                          className={`transition-colors ${
+                            isOpened
+                              ? "bg-[#FF5A5F]/10 hover:bg-[#FF5A5F]/15"
+                              : isDownloaded
+                              ? "bg-[#F59E0B]/5 hover:bg-[#F59E0B]/10"
+                              : "hover:bg-[#F8F7FC]"
                           }`}
                         >
-                          {c.is_triggered
-                            ? `ĐÃ CẮN CÂU (${c.triggered_count}x)`
-                            : "Đang chờ bẫy"}
-                        </span>
-                        <span className="font-mono text-xs font-bold text-[#1A1A2E]">
-                          {c.token_value}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[#8E8EA9] font-mono">
-                        Phiên: {c.session_id || "—"}
-                      </div>
-                    </div>
-
-                    {c.is_triggered && (
-                      <div className="bg-white rounded-xl p-3 text-xs space-y-0.5 shadow-sm shrink-0">
-                        <div className="font-mono font-bold text-[#FF5A5F] flex items-center gap-1.5">
-                          <Globe className="h-3.5 w-3.5" />
-                          IP thật: {c.triggered_ip || "—"}
-                        </div>
-                        <div className="text-[#1A1A2E]">
-                          Vị trí: {loc || "—"} {geo.org ? `(${geo.org})` : ""}
-                        </div>
-                        <div className="text-[#8E8EA9] max-w-xs truncate">
-                          Thiết bị: {c.triggered_user_agent || "—"}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                          <td className="py-3.5 px-4 align-top">
+                            <div className="font-mono font-bold text-[#1A1A2E]">
+                              {c.token_value}
+                            </div>
+                            <div className="text-[11px] font-mono text-[#8E8EA9] mt-0.5">
+                              Phiên: {c.session_id || "—"}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 align-top">
+                            {isOpened ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FF5A5F] text-white text-[11px] font-bold animate-pulse">
+                                Đã mở tệp ({c.triggered_count}x)
+                              </span>
+                            ) : isDownloaded ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F59E0B]/20 text-[#B45309] text-[11px] font-bold">
+                                Đã tải ({c.triggered_count}x)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#38D9D6]/20 text-[#105E62] text-[11px] font-bold">
+                                Chờ
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 align-top">
+                            {c.is_triggered ? (
+                              <div className="space-y-0.5">
+                                <div className="font-mono font-bold text-[#FF5A5F] flex items-center gap-1.5">
+                                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                                  {meta.open_ip || c.triggered_ip || "—"}
+                                </div>
+                                <div className="text-[11px] text-[#1A1A2E]">
+                                  {loc || "Nội bộ / Đang xác định"}{" "}
+                                  {geo.org ? `(${geo.org})` : ""}
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-[#8E8EA9]">—</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 align-top max-w-[260px]">
+                            {c.is_triggered ? (
+                              <div className="space-y-0.5">
+                                <div
+                                  className="font-mono text-[11px] text-[#1A1A2E] break-words line-clamp-2"
+                                  title={meta.open_user_agent || c.triggered_user_agent || ""}
+                                >
+                                  {meta.open_user_agent || c.triggered_user_agent || "—"}
+                                </div>
+                                {meta.screen && (
+                                  <div className="text-[10px] font-mono text-[#4B3B9B] font-semibold">
+                                    Màn hình: {meta.screen}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[#8E8EA9]">—</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 align-top font-mono text-[#1A1A2E] tabular-nums whitespace-nowrap">
+                            {c.is_triggered ? formattedTime : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>
