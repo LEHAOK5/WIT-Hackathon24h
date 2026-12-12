@@ -10,9 +10,9 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse, Response
 
-from app.alerts import notify_canary_triggered
+from app.alerts import notify_canary_triggered, notify_device_banned
 from app.config import get_settings
-from app.database import get_supabase_client, set_device_block
+from app.database import ban_device_and_ip, get_supabase_client, set_device_block
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["canary"])
@@ -129,14 +129,46 @@ async def _record_canary_trigger(
 
             if project_id:
                 try:
+                    session_device_id: str | None = None
+                    if session_id:
+                        log_res = (
+                            supabase.table("attack_logs")
+                            .select("metadata")
+                            .eq("project_id", project_id)
+                            .eq("session_id", session_id)
+                            .order("created_at", desc=True)
+                            .limit(1)
+                            .execute()
+                        )
+                        if log_res.data and isinstance(log_res.data[0].get("metadata"), dict):
+                            session_device_id = log_res.data[0]["metadata"].get("device_id")
+
                     set_device_block(
                         project_id=project_id,
                         client_ip=client_ip,
                         user_agent=user_agent,
+                        device_id=session_device_id,
                         reason=f"canary:{token_value}",
                     )
+                    ban_info = ban_device_and_ip(
+                        project_id=project_id,
+                        device_id=session_device_id,
+                        ip_address=client_ip,
+                        user_agent=user_agent,
+                        reason=f"CANARY_{event_kind.upper()}:{token_value}",
+                        force_ip_ban=True,
+                    )
+                    await notify_device_banned(
+                        project_id=project_id,
+                        project_name=project_name,
+                        session_id=session_id,
+                        device_id=ban_info["device_id"],
+                        client_ip=client_ip,
+                        user_agent=user_agent,
+                        reason=f"CANARY_{event_kind.upper()}:{token_value}",
+                    )
                 except Exception as block_exc:
-                    logger.warning("Failed to block attacker device from canary: %s", block_exc)
+                    logger.warning("Failed to block/ban attacker device from canary: %s", block_exc)
     except Exception as exc:
         logger.error("Failed to update canary_tokens forensics for %s: %s", token_value, exc)
 

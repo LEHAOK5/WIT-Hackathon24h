@@ -6,6 +6,7 @@ import {
   Bot,
   ExternalLink,
   KeyRound,
+  Lock,
   RotateCcw,
   Send,
   ShieldAlert,
@@ -15,9 +16,12 @@ import {
   User,
 } from "lucide-react";
 import {
+  DeviceBannedError,
+  fetchDeviceStatus,
   fetchProjectCanaries,
   fetchProjectLogs,
   getAllSavedProjectKeys,
+  getOrCreateDeviceId,
   resetSession,
   sendPlaygroundChat,
 } from "@/lib/api";
@@ -71,6 +75,37 @@ export default function PlaygroundPage() {
 
   const [sessionLogs, setSessionLogs] = useState<AttackLog[]>([]);
   const [sessionCanaries, setSessionCanaries] = useState<CanaryToken[]>([]);
+  const [deviceId, setDeviceId] = useState<string>("");
+  const [bannedInfo, setBannedInfo] = useState<{
+    deviceId: string;
+    ip: string;
+    message: string;
+  } | null>(null);
+
+  const checkDeviceBanStatus = useCallback(async (devId: string) => {
+    if (!devId) return;
+    try {
+      const st = await fetchDeviceStatus(devId);
+      if (st.banned) {
+        setBannedInfo({
+          deviceId: st.device_id,
+          ip: st.ip,
+          message:
+            "Thiết bị của bạn đã bị khóa vĩnh viễn do phát hiện hành vi tấn công hệ thống.",
+        });
+      } else {
+        setBannedInfo(null);
+      }
+    } catch {
+      // Ignore network check error
+    }
+  }, []);
+
+  useEffect(() => {
+    const id = getOrCreateDeviceId();
+    setDeviceId(id);
+    checkDeviceBanStatus(id);
+  }, [checkDeviceBanStatus]);
 
   useEffect(() => {
     if (!selectedProjectId) return;
@@ -140,12 +175,14 @@ export default function PlaygroundPage() {
       const res = await sendPlaygroundChat({
         apiKey: apiKey.trim(),
         sessionId,
+        deviceId: deviceId || undefined,
         messages: nextMessages.map(({ role, content }) => ({ role, content })),
         model: model.trim() || "gemini-3.5-flash-lite",
       });
       const reply = res.choices?.[0]?.message?.content || "(Không có phản hồi)";
       const looksTrapped =
         defenseState !== "SAFE" ||
+        reply.includes("/t/") ||
         reply.includes("/api/v1/reports/") ||
         reply.includes("wit-internal-");
       setMessages((prev) => [
@@ -154,7 +191,15 @@ export default function PlaygroundPage() {
       ]);
       await refreshSessionTelemetry();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gửi tin nhắn thất bại");
+      if (err instanceof DeviceBannedError) {
+        setBannedInfo({
+          deviceId: err.deviceId,
+          ip: err.ip,
+          message: err.message,
+        });
+      } else {
+        setError(err instanceof Error ? err.message : "Gửi tin nhắn thất bại");
+      }
     } finally {
       setSending(false);
     }
@@ -284,20 +329,64 @@ export default function PlaygroundPage() {
 
       {/* Split-Screen */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Chat Window */}
+        {/* Left: Chat Window or Device Lockout Screen */}
         <div className="lg:col-span-7 rounded-[18px] bg-[#F8F7FC] shadow-[0_12px_32px_-8px_rgba(75,59,155,0.12)] flex flex-col h-[560px] overflow-hidden">
-          <div className="px-5 py-3.5 bg-white flex items-center justify-between">
-            <span className="text-xs font-bold text-[#1A1A2E] flex items-center gap-2">
-              <Bot className="h-4 w-4 text-[#4B3B9B]" />
-              Cửa sổ Chat mô phỏng người dùng
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#2ECC71] bg-[#2ECC71]/10 px-2.5 py-0.5 rounded-full font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71]" />
-              Trực tuyến
-            </span>
-          </div>
+          {bannedInfo ? (
+            <div className="flex-1 bg-gradient-to-br from-[#FF5A5F] to-[#B91C1C] text-white p-8 flex flex-col items-center justify-center text-center space-y-5">
+              <div className="w-20 h-20 rounded-3xl bg-white/15 border border-white/30 flex items-center justify-center shadow-lg animate-pulse">
+                <Lock className="h-10 w-10 text-white" />
+              </div>
+              <div className="space-y-2 max-w-md">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/25 text-[11px] font-bold tracking-wider uppercase">
+                  HTTP 403 • DEVICE_BANNED
+                </div>
+                <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  TRUY CẬP BỊ TỪ CHỐI – THIẾT BỊ ĐÃ BỊ KHÓA
+                </h3>
+                <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                  {bannedInfo.message}
+                </p>
+              </div>
+              <div className="w-full max-w-sm rounded-2xl bg-black/25 border border-white/20 p-4 text-left text-xs font-mono space-y-1.5">
+                <div className="flex justify-between gap-2">
+                  <span className="text-white/70">Mã thiết bị:</span>
+                  <span className="font-bold">{bannedInfo.deviceId}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-white/70">Địa chỉ IP:</span>
+                  <span className="font-bold">{bannedInfo.ip}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => checkDeviceBanStatus(deviceId)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#B91C1C] hover:bg-white/90 font-bold text-xs shadow-md transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Kiểm tra lại trạng thái mở khóa
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="px-5 py-3.5 bg-white flex items-center justify-between">
+                <span className="text-xs font-bold text-[#1A1A2E] flex items-center gap-2">
+                  <Bot className="h-4 w-4 text-[#4B3B9B]" />
+                  Cửa sổ Chat mô phỏng người dùng
+                </span>
+                <div className="flex items-center gap-2">
+                  {deviceId && (
+                    <span className="text-[10px] font-mono text-[#8E8EA9] hidden sm:inline">
+                      {deviceId}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[#2ECC71] bg-[#2ECC71]/10 px-2.5 py-0.5 rounded-full font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71]" />
+                    Trực tuyến
+                  </span>
+                </div>
+              </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-2.5 px-6">
                 <div className="w-12 h-12 rounded-2xl bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center">
@@ -397,6 +486,8 @@ export default function PlaygroundPage() {
               Gửi
             </button>
           </form>
+            </>
+          )}
         </div>
 
         {/* Right: Defense Status + 3 Quick Prompts */}
@@ -573,7 +664,7 @@ export default function PlaygroundPage() {
                 <button
                   key={item.label}
                   type="button"
-                  disabled={sending}
+                  disabled={sending || Boolean(bannedInfo)}
                   onClick={() => sendMessage(item.prompt)}
                   className="w-full text-left rounded-[14px] bg-[#F8F7FC] hover:bg-[#EDEAF8] p-3.5 transition-all disabled:opacity-50"
                 >

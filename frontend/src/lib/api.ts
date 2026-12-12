@@ -1,12 +1,56 @@
 import {
   AttackLog,
+  BannedDevice,
   CanaryToken,
   ChatMessage,
   CreateProjectPayload,
   CreateProjectResponse,
+  DeviceStatusResponse,
   NotificationsResponse,
   Project,
 } from "./types";
+
+const STORAGE_DEVICE_ID = "witgate_device_id";
+
+export function getOrCreateDeviceId(): string {
+  if (typeof window === "undefined") return "wit-dev-server";
+  try {
+    const existing = window.localStorage.getItem(STORAGE_DEVICE_ID);
+    if (existing && existing.startsWith("wit-dev-")) return existing;
+
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const raw = [
+      navigator.userAgent || "",
+      `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+      tz,
+      navigator.language || "en",
+    ].join("|");
+
+    let hash = 2166136261;
+    for (let i = 0; i < raw.length; i += 1) {
+      hash ^= raw.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const hex = (hash >>> 0).toString(16).padStart(8, "0");
+    const rand = Math.random().toString(16).slice(2, 6);
+    const id = `wit-dev-${hex}${rand}`;
+    window.localStorage.setItem(STORAGE_DEVICE_ID, id);
+    return id;
+  } catch {
+    return "wit-dev-fallback";
+  }
+}
+
+export class DeviceBannedError extends Error {
+  deviceId: string;
+  ip: string;
+  constructor(message: string, deviceId: string, ip: string) {
+    super(message);
+    this.name = "DeviceBannedError";
+    this.deviceId = deviceId;
+    this.ip = ip;
+  }
+}
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -134,6 +178,7 @@ export async function resetSession(
 export async function sendPlaygroundChat(params: {
   apiKey: string;
   sessionId: string;
+  deviceId?: string;
   messages: ChatMessage[];
   model?: string;
 }): Promise<{
@@ -141,18 +186,80 @@ export async function sendPlaygroundChat(params: {
   model: string;
   choices: Array<{ message: { role: string; content: string } }>;
 }> {
-  return requestJson("/v1/chat/completions", {
+  const res = await fetch(`${API_BASE_URL}/v1/chat/completions`, {
     method: "POST",
     headers: {
+      "Content-Type": "application/json",
       Authorization: `Bearer ${params.apiKey}`,
       "X-Session-Id": params.sessionId,
+      ...(params.deviceId ? { "X-Device-Id": params.deviceId } : {}),
     },
     body: JSON.stringify({
       model: params.model || "gpt-4o-mini",
       messages: params.messages,
       stream: false,
     }),
+    cache: "no-store",
   });
+
+  if (res.status === 403) {
+    try {
+      const body = await res.json();
+      if (body?.error === "DEVICE_BANNED") {
+        throw new DeviceBannedError(
+          body.message || "Thiết bị của bạn đã bị khóa.",
+          body.device_id || params.deviceId || "unknown",
+          body.ip || "unknown"
+        );
+      }
+      throw new Error(body?.detail || body?.message || "HTTP 403");
+    } catch (e) {
+      if (e instanceof DeviceBannedError) throw e;
+    }
+  }
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const errBody = await res.json();
+      detail = errBody.detail || errBody.error?.message || detail;
+    } catch {
+      // Fallback
+    }
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+export async function fetchDeviceStatus(
+  deviceId: string
+): Promise<DeviceStatusResponse> {
+  return requestJson<DeviceStatusResponse>("/v1/device-status", {
+    headers: {
+      "X-Device-Id": deviceId,
+    },
+  });
+}
+
+export async function fetchBannedDevices(
+  projectId: string
+): Promise<BannedDevice[]> {
+  const data = await requestJson<{ banned_devices: BannedDevice[] }>(
+    `/admin/banned-devices/${encodeURIComponent(projectId)}`
+  );
+  return data.banned_devices;
+}
+
+export async function unbanDevice(
+  projectId: string,
+  deviceId: string
+): Promise<{ status: string; deleted_keys: number }> {
+  return requestJson<{ status: string; deleted_keys: number }>(
+    `/admin/banned-devices/${encodeURIComponent(projectId)}/${encodeURIComponent(
+      deviceId
+    )}`,
+    { method: "DELETE" }
+  );
 }
 
 export async function fetchNotifications(

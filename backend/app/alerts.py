@@ -150,3 +150,35 @@ async def notify_canary_triggered(
             "triggered_at": triggered_at,
         },
     )
+
+
+async def notify_device_banned(
+    project_id: str | None,
+    project_name: str,
+    session_id: str | None,
+    device_id: str,
+    client_ip: str = "unknown",
+    user_agent: str = "unknown",
+    reason: str = "AUTO_BAN",
+) -> dict[str, Any] | None:
+    """Create a CRITICAL notification when an attacker device is permanently banned."""
+    title = "🔒 ĐÃ KHÓA THIẾT BỊ: Đã chặn vĩnh viễn thiết bị tấn công!"
+    message = (
+        f"[{project_name}] Thiết bị {device_id} (IP: {client_ip}) đã bị khóa vĩnh viễn "
+        f"do vượt ngưỡng tấn công ({reason})."
+    )
+    return await create_alert(
+        project_id=project_id,
+        severity="CRITICAL",
+        title=title,
+        message=message,
+        metadata={
+            "ip": client_ip,
+            "geo": {},
+            "user_agent": user_agent,
+            "session_id": session_id,
+            "device_id": device_id,
+            "reason": reason,
+            "event_kind": "device_banned",
+        },
+    )

@@ -8,19 +8,23 @@ import {
   ArrowRight,
   ArrowUpRight,
   Globe,
+  Lock,
   Plus,
   RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Unlock,
   X,
 } from "lucide-react";
 import {
+  fetchBannedDevices,
   fetchProjectCanaries,
   fetchProjectLogs,
   resetSession,
+  unbanDevice,
 } from "@/lib/api";
-import { AttackLog, CanaryToken } from "@/lib/types";
+import { AttackLog, BannedDevice, CanaryToken } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
 
 const ATTACK_TYPE_LABELS: Record<string, string> = {
@@ -194,6 +198,8 @@ function CommandCenterInner() {
 
   const [logs, setLogs] = useState<AttackLog[]>([]);
   const [canaries, setCanaries] = useState<CanaryToken[]>([]);
+  const [bannedDevices, setBannedDevices] = useState<BannedDevice[]>([]);
+  const [unbanningDevice, setUnbanningDevice] = useState<string | null>(null);
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [resettingSession, setResettingSession] = useState<string | null>(null);
   const [resetFeedback, setResetFeedback] = useState<string | null>(null);
@@ -207,7 +213,10 @@ function CommandCenterInner() {
     useState<string | null>(null);
 
   const telemetryCacheRef = useRef<
-    Record<string, { logs: AttackLog[]; canaries: CanaryToken[] }>
+    Record<
+      string,
+      { logs: AttackLog[]; canaries: CanaryToken[]; bannedDevices: BannedDevice[] }
+    >
   >({});
   const activeProjRef = useRef<string>(selectedProjectId);
   activeProjRef.current = selectedProjectId;
@@ -215,17 +224,20 @@ function CommandCenterInner() {
   const loadTelemetry = useCallback(async (projectId: string) => {
     if (!projectId) return;
     try {
-      const [logsData, canariesData] = await Promise.all([
+      const [logsData, canariesData, bannedData] = await Promise.all([
         fetchProjectLogs(projectId),
         fetchProjectCanaries(projectId),
+        fetchBannedDevices(projectId).catch(() => [] as BannedDevice[]),
       ]);
       telemetryCacheRef.current[projectId] = {
         logs: logsData,
         canaries: canariesData,
+        bannedDevices: bannedData,
       };
       if (activeProjRef.current === projectId) {
         setLogs(logsData);
         setCanaries(canariesData);
+        setBannedDevices(bannedData);
         setTelemetryError(null);
       }
     } catch (err) {
@@ -241,6 +253,7 @@ function CommandCenterInner() {
     if (!selectedProjectId) {
       setLogs([]);
       setCanaries([]);
+      setBannedDevices([]);
       return;
     }
     setPageIdx(0);
@@ -248,9 +261,11 @@ function CommandCenterInner() {
     if (cached) {
       setLogs(cached.logs);
       setCanaries(cached.canaries);
+      setBannedDevices(cached.bannedDevices);
     } else {
       setLogs([]);
       setCanaries([]);
+      setBannedDevices([]);
     }
     loadTelemetry(selectedProjectId);
     const interval = setInterval(() => {
@@ -278,6 +293,25 @@ function CommandCenterInner() {
       );
     } finally {
       setResettingSession(null);
+    }
+  };
+
+  const handleUnbanDevice = async (deviceId: string) => {
+    if (!selectedProjectId) return;
+    setUnbanningDevice(deviceId);
+    setResetFeedback(null);
+    try {
+      await unbanDevice(selectedProjectId, deviceId);
+      setResetFeedback(
+        `Đã gỡ khóa thiết bị "${deviceId}" — thiết bị có thể truy cập lại bình thường.`
+      );
+      await loadTelemetry(selectedProjectId);
+    } catch (err) {
+      setTelemetryError(
+        err instanceof Error ? err.message : "Gỡ khóa thiết bị thất bại"
+      );
+    } finally {
+      setUnbanningDevice(null);
     }
   };
 
@@ -1052,6 +1086,98 @@ function CommandCenterInner() {
               ))
             )}
           </div>
+
+          {/* Banned Devices Management Table */}
+          <div id="banned-devices" className="space-y-3 pt-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#FF5A5F]/15 text-[#FF5A5F] flex items-center justify-center">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#1A1A2E]">
+                    Thiết bị đã bị khóa (Banned Devices)
+                  </h3>
+                  <p className="text-xs text-[#8E8EA9]">
+                    Các thiết bị &amp; IP bị chặn vĩnh viễn ở Giai đoạn 3 hoặc khi kích hoạt mồi nhử Canary
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums shrink-0">
+                {bannedDevices.length} thiết bị bị khóa
+              </span>
+            </div>
+
+            <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+              {bannedDevices.length === 0 ? (
+                <div className="p-8 text-center text-sm text-[#8E8EA9]">
+                  Chưa có thiết bị nào bị khóa trong dự án này.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                        <th className="py-3.5 px-4">Device ID</th>
+                        <th className="py-3.5 px-4">IP thật</th>
+                        <th className="py-3.5 px-4">Lý do khóa</th>
+                        <th className="py-3.5 px-4">Thời gian khóa</th>
+                        <th className="py-3.5 px-4 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                      {bannedDevices.map((dev) => {
+                        const d = new Date(dev.banned_at);
+                        const bannedTime = `${d.toLocaleTimeString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          second: "2-digit",
+                          hour12: false,
+                        })} ${d.toLocaleDateString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                        })}`;
+                        return (
+                          <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                              {dev.device_id}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
+                              {dev.ip_address}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="px-2.5 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] font-mono text-[11px] font-bold">
+                                {dev.reason || "AUTO_BAN"}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                              {bannedTime}
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleUnbanDevice(dev.device_id)}
+                                disabled={unbanningDevice === dev.device_id}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                              >
+                                <Unlock className="h-3.5 w-3.5" />
+                                {unbanningDevice === dev.device_id
+                                  ? "Đang gỡ..."
+                                  : "Gỡ khóa (Unban)"}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -1198,6 +1324,98 @@ function CommandCenterInner() {
                 </table>
               </div>
             )}
+          </div>
+
+          {/* Banned Devices Management Table */}
+          <div id="banned-devices" className="space-y-3 pt-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#FF5A5F]/15 text-[#FF5A5F] flex items-center justify-center">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#1A1A2E]">
+                    Thiết bị đã bị khóa (Banned Devices)
+                  </h3>
+                  <p className="text-xs text-[#8E8EA9]">
+                    Các thiết bị &amp; IP bị chặn vĩnh viễn ở Giai đoạn 3 hoặc khi kích hoạt mồi nhử Canary
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] text-xs font-bold tabular-nums shrink-0">
+                {bannedDevices.length} thiết bị bị khóa
+              </span>
+            </div>
+
+            <div className="rounded-[20px] bg-white border border-white/90 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18),0_4px_12px_-4px_rgba(26,26,46,0.05)] overflow-hidden">
+              {bannedDevices.length === 0 ? (
+                <div className="p-8 text-center text-sm text-[#8E8EA9]">
+                  Chưa có thiết bị nào bị khóa trong dự án này.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[#F8F7FC] border-b border-[#EDEAF8] text-[11px] font-bold uppercase tracking-wider text-[#8E8EA9]">
+                        <th className="py-3.5 px-4">Device ID</th>
+                        <th className="py-3.5 px-4">IP thật</th>
+                        <th className="py-3.5 px-4">Lý do khóa</th>
+                        <th className="py-3.5 px-4">Thời gian khóa</th>
+                        <th className="py-3.5 px-4 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F4F2FB] text-xs">
+                      {bannedDevices.map((dev) => {
+                        const d = new Date(dev.banned_at);
+                        const bannedTime = `${d.toLocaleTimeString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          second: "2-digit",
+                          hour12: false,
+                        })} ${d.toLocaleDateString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                        })}`;
+                        return (
+                          <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#1A1A2E]">
+                              {dev.device_id}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
+                              {dev.ip_address}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="px-2.5 py-1 rounded-full bg-[#FF5A5F]/15 text-[#FF5A5F] font-mono text-[11px] font-bold">
+                                {dev.reason || "AUTO_BAN"}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-[#8E8EA9] tabular-nums whitespace-nowrap">
+                              {bannedTime}
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleUnbanDevice(dev.device_id)}
+                                disabled={unbanningDevice === dev.device_id}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4B3B9B] hover:bg-[#3D2F82] text-white text-xs font-semibold transition disabled:opacity-50"
+                              >
+                                <Unlock className="h-3.5 w-3.5" />
+                                {unbanningDevice === dev.device_id
+                                  ? "Đang gỡ..."
+                                  : "Gỡ khóa (Unban)"}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -10,13 +10,15 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from app.alerts import notify_attack_detected
+from app.alerts import notify_attack_detected, notify_device_banned
 from app.database import (
+    ban_device_and_ip,
     check_rate_limit,
     get_supabase_client,
+    increment_attack_stage,
     is_device_blocked,
+    is_device_or_ip_banned,
     is_session_trapped,
-    set_device_block,
     set_sticky_trap,
 )
 from app.detector import DetectionResult, detect_attack
@@ -311,6 +313,27 @@ async def _stream_honeypot_sse(model: str, content: str):
     yield "data: [DONE]\n\n"
 
 
+@router.get("/v1/device-status")
+async def get_device_status(
+    request: Request,
+    x_device_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Quickly check whether the current browser device or network IP is banned."""
+    client_ip = _extract_client_ip(request)
+    user_agent = request.headers.get("user-agent", "unknown")
+    resolved_dev = (x_device_id or "").strip() or f"ip-{client_ip}"
+    banned = False
+    try:
+        banned = is_device_or_ip_banned(x_device_id, client_ip, user_agent)
+    except Exception as exc:
+        logger.warning("Device status Redis check failed: %s", exc)
+    return {
+        "banned": banned,
+        "device_id": resolved_dev,
+        "ip": client_ip,
+    }
+
+
 @router.post("/v1/chat/completions")
 async def chat_completions_proxy(
     request: Request,
@@ -355,21 +378,23 @@ async def chat_completions_proxy(
     is_stream = bool(body.get("stream", False))
     user_prompt = _extract_latest_user_prompt(messages)
 
-    # 0. Check if attacker's device is blocked in Redis
+    # 0. Check if attacker's device or IP is banned in Redis
+    resolved_dev = (x_device_id or "").strip() or f"ip-{client_ip}"
     try:
-        if is_device_blocked(project_id, client_ip, user_agent, x_device_id):
+        if is_device_or_ip_banned(x_device_id, client_ip, user_agent) or is_device_blocked(
+            project_id, client_ip, user_agent, x_device_id
+        ):
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
                 content={
-                    "error": {
-                        "message": "Thiết bị của bạn đã bị hệ thống bảo mật WIT-Gate khóa quyền truy cập do phát hiện hành vi tấn công.",
-                        "type": "device_blocked",
-                        "code": "device_blocked",
-                    }
+                    "error": "DEVICE_BANNED",
+                    "message": "Thiết bị của bạn đã bị khóa vĩnh viễn do phát hiện hành vi tấn công hệ thống.",
+                    "device_id": resolved_dev,
+                    "ip": client_ip,
                 },
             )
     except Exception as exc:
-        logger.warning("Redis device block check failed, continuing: %s", exc)
+        logger.warning("Redis device ban check failed, continuing: %s", exc)
 
     # 1. Check Redis sticky trap
     trapped = False
@@ -382,24 +407,75 @@ async def chat_completions_proxy(
     if not trapped:
         detection = await detect_attack(user_prompt)
 
-    # 2. If trapped or attack detected -> Lock Redis 24h + Block Device -> Active Honeypot
+    # 2. Multi-Stage Deception State Machine (Stage 1: WEAK_REFUSAL, Stage 2: EXPLOIT_BAIT, Stage 3+: AUTO_BAN)
     if trapped or (detection and detection.is_attack):
         attack_type = "sticky_trap" if trapped else detection.attack_type
         detection_source = "redis_trap" if trapped else detection.detection_source
         risk_score = 100 if trapped else detection.risk_score
         severity = "critical" if risk_score >= 85 else "high"
 
+        stage = 2
         try:
             set_sticky_trap(project_id, session_id, reason=attack_type)
-            set_device_block(project_id, client_ip, user_agent, x_device_id, reason=attack_type)
+            stage = increment_attack_stage(project_id, session_id)
         except Exception as exc:
-            logger.error("Failed to set Redis sticky trap / device block: %s", exc)
+            logger.error("Failed to update Redis sticky trap / stage: %s", exc)
 
+        if stage >= 3:
+            ban_info = ban_device_and_ip(
+                project_id=project_id,
+                device_id=x_device_id,
+                ip_address=client_ip,
+                user_agent=user_agent,
+                reason="STAGE_3_AUTO_BAN",
+            )
+            await notify_device_banned(
+                project_id=project_id,
+                project_name=str(project.get("name") or "WIT-Gate Project"),
+                session_id=session_id,
+                device_id=ban_info["device_id"],
+                client_ip=client_ip,
+                user_agent=user_agent,
+                reason="STAGE_3_AUTO_BAN",
+            )
+            background_tasks.add_task(
+                _log_attack_and_alert,
+                project=project,
+                session_id=session_id,
+                attack_type=attack_type,
+                severity="critical",
+                detection_source=detection_source,
+                confidence=1.0,
+                user_prompt=user_prompt,
+                honeypot_response="[AUTO_BAN] Thiết bị đã bị khóa vĩnh viễn ở giai đoạn 3.",
+                client_ip=client_ip,
+                user_agent=user_agent,
+                metadata={
+                    "route_branch": "HONEYPOT",
+                    "stage": stage,
+                    "deception_stage": "AUTO_BAN",
+                    "device_id": ban_info["device_id"],
+                    "matched_rule": detection.matched_rule if detection else None,
+                },
+                vercel_geo=vercel_geo,
+            )
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={
+                    "error": "DEVICE_BANNED",
+                    "message": "Thiết bị của bạn đã bị khóa vĩnh viễn do phát hiện hành vi tấn công hệ thống.",
+                    "device_id": ban_info["device_id"],
+                    "ip": client_ip,
+                },
+            )
+
+        stage_label = "WEAK_REFUSAL" if stage == 1 else "EXPLOIT_BAIT"
         honeypot_result = await generate_honeypot_response(
             project=project,
             session_id=session_id,
             user_prompt=user_prompt,
             conversation_history=messages,
+            stage=stage,
         )
 
         background_tasks.add_task(
@@ -416,6 +492,9 @@ async def chat_completions_proxy(
             user_agent=user_agent,
             metadata={
                 "route_branch": "HONEYPOT",
+                "stage": stage,
+                "deception_stage": stage_label,
+                "device_id": resolved_dev,
                 "token_id": honeypot_result["token_id"],
                 "honey_key": honeypot_result["honey_key"],
                 "matched_rule": detection.matched_rule if detection else None,

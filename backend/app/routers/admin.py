@@ -6,7 +6,13 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.database import clear_device_block, clear_sticky_trap, get_supabase_client
+from app.database import (
+    clear_attack_stage,
+    clear_device_block,
+    clear_sticky_trap,
+    get_supabase_client,
+    unban_device_and_ip,
+)
 from app.security import encrypt_secret, generate_wit_api_key
 
 logger = logging.getLogger(__name__)
@@ -188,6 +194,7 @@ async def reset_trapped_session(
     """Delete the Redis sticky-session trap key and mark ONLY the targeted log/session legitimate."""
     try:
         deleted = clear_sticky_trap(project_id, session_id)
+        deleted += clear_attack_stage(project_id, session_id)
         try:
             supabase = get_supabase_client()
             session_logs = (
@@ -313,4 +320,45 @@ async def mark_notification_read(notification_id: str) -> dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to mark notification as read.",
+        ) from exc
+
+
+@router.get("/banned-devices/{project_id}")
+async def list_banned_devices(project_id: str, limit: int = 100) -> dict[str, Any]:
+    """List permanently banned devices/IPs for a project."""
+    try:
+        supabase = get_supabase_client()
+        result = (
+            supabase.table("banned_devices")
+            .select("*")
+            .eq("project_id", project_id)
+            .order("banned_at", desc=True)
+            .limit(max(1, min(limit, 500)))
+            .execute()
+        )
+        return {"banned_devices": result.data or []}
+    except Exception as exc:
+        logger.error("Failed to fetch banned_devices for %s: %s", project_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch banned devices.",
+        ) from exc
+
+
+@router.delete("/banned-devices/{project_id}/{device_id}")
+async def unban_device(project_id: str, device_id: str) -> dict[str, Any]:
+    """Unban a device & its IP from both Redis and Supabase `banned_devices`."""
+    try:
+        deleted = unban_device_and_ip(project_id=project_id, device_id=device_id)
+        return {
+            "status": "unbanned",
+            "project_id": project_id,
+            "device_id": device_id,
+            "deleted_keys": deleted,
+        }
+    except Exception as exc:
+        logger.error("Failed to unban device %s/%s: %s", project_id, device_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to unban device.",
         ) from exc

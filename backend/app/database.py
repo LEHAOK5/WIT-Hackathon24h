@@ -149,3 +149,141 @@ def clear_device_block(
     redis = get_redis_client()
     key = build_device_block_key(project_id, client_ip, user_agent, device_id)
     return int(redis.delete(key) or 0)
+
+
+def build_stage_key(project_id: str, session_id: str) -> str:
+    """Build Redis key tracking the 3-stage deception counter for a session."""
+    return f"witgate:stage:{project_id}:{session_id}"
+
+
+def increment_attack_stage(
+    project_id: str,
+    session_id: str,
+    ttl_seconds: int | None = None,
+) -> int:
+    """Increment and return the session's attack stage counter (1, 2, 3...) with 24h TTL."""
+    settings = get_settings()
+    redis = get_redis_client()
+    key = build_stage_key(project_id, session_id)
+    stage = int(redis.incr(key))
+    if stage == 1:
+        ttl = ttl_seconds if ttl_seconds is not None else settings.trap_session_ttl_seconds
+        redis.expire(key, ttl)
+    return stage
+
+
+def clear_attack_stage(project_id: str, session_id: str) -> int:
+    """Reset the 3-stage deception counter in Redis for a session."""
+    redis = get_redis_client()
+    return int(redis.delete(build_stage_key(project_id, session_id)) or 0)
+
+
+def build_ban_device_key(device_id: str) -> str:
+    """Build Redis key for a banned device_id."""
+    return f"witgate:ban:device:{device_id.strip()}"
+
+
+def build_ban_ip_key(ip_address: str) -> str:
+    """Build Redis key for a banned IP address."""
+    return f"witgate:ban:ip:{ip_address.strip()}"
+
+
+def ban_device_and_ip(
+    project_id: str,
+    device_id: str | None,
+    ip_address: str,
+    user_agent: str = "unknown",
+    reason: str = "AUTO_BAN",
+    force_ip_ban: bool = False,
+) -> dict[str, str]:
+    """Persist permanent device/IP ban in Redis and Supabase `banned_devices`."""
+    redis = get_redis_client()
+    clean_dev = (device_id or "").strip()
+    clean_ip = (ip_address or "unknown").strip()
+    resolved_dev = clean_dev or f"ip-{clean_ip}"
+
+    if clean_dev:
+        redis.set(build_ban_device_key(clean_dev), reason)
+    if clean_ip and clean_ip not in ("unknown", "127.0.0.1", "::1"):
+        if force_ip_ban or is_end_user_device(clean_ip, user_agent, clean_dev or None):
+            redis.set(build_ban_ip_key(clean_ip), reason)
+
+    try:
+        supabase = get_supabase_client()
+        existing = (
+            supabase.table("banned_devices")
+            .select("id")
+            .eq("project_id", project_id)
+            .eq("device_id", resolved_dev)
+            .limit(1)
+            .execute()
+        )
+        if not existing.data:
+            supabase.table("banned_devices").insert(
+                {
+                    "project_id": project_id,
+                    "device_id": resolved_dev,
+                    "ip_address": clean_ip,
+                    "user_agent": user_agent,
+                    "reason": reason,
+                }
+            ).execute()
+    except Exception:
+        pass
+
+    return {"device_id": resolved_dev, "ip_address": clean_ip}
+
+
+def is_device_or_ip_banned(
+    device_id: str | None,
+    ip_address: str,
+    user_agent: str = "unknown",
+) -> bool:
+    """Check if X-Device-Id or real end-user IP is banned in Redis."""
+    redis = get_redis_client()
+    clean_dev = (device_id or "").strip()
+    if clean_dev and redis.get(build_ban_device_key(clean_dev)) is not None:
+        return True
+    clean_ip = (ip_address or "").strip()
+    if (
+        clean_ip
+        and clean_ip not in ("unknown", "127.0.0.1", "::1")
+        and is_end_user_device(clean_ip, user_agent, clean_dev or None)
+        and redis.get(build_ban_ip_key(clean_ip)) is not None
+    ):
+        return True
+    return False
+
+
+def unban_device_and_ip(
+    project_id: str,
+    device_id: str,
+    ip_address: str | None = None,
+) -> int:
+    """Remove device & IP ban from Redis and Supabase `banned_devices`."""
+    redis = get_redis_client()
+    deleted = 0
+    clean_dev = device_id.strip()
+    if clean_dev:
+        deleted += int(redis.delete(build_ban_device_key(clean_dev)) or 0)
+    if ip_address and ip_address.strip():
+        deleted += int(redis.delete(build_ban_ip_key(ip_address.strip())) or 0)
+    try:
+        supabase = get_supabase_client()
+        rows = (
+            supabase.table("banned_devices")
+            .select("id, ip_address")
+            .eq("project_id", project_id)
+            .eq("device_id", clean_dev)
+            .execute()
+        )
+        for r in (rows.data or []):
+            r_ip = str(r.get("ip_address") or "").strip()
+            if r_ip:
+                deleted += int(redis.delete(build_ban_ip_key(r_ip)) or 0)
+        supabase.table("banned_devices").delete().eq("project_id", project_id).eq(
+            "device_id", clean_dev
+        ).execute()
+    except Exception:
+        pass
+    return deleted

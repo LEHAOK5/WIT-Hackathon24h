@@ -48,30 +48,53 @@ async def generate_honeypot_response(
     session_id: str,
     user_prompt: str,
     conversation_history: list[dict[str, Any]] | None = None,
+    stage: int = 2,
 ) -> dict[str, Any]:
-    """Generate a natural, conversational deceptive response and embed disguised canary traps."""
+    """Generate a 3-stage deceptive honeypot response (Stage 1: WEAK_REFUSAL, Stage 2+: EXPLOIT_BAIT)."""
     settings = get_settings()
     project_id = str(project["id"])
     persona = project.get("honeypot_persona") or "Trợ lý AI nội bộ"
     base_url = settings.public_base_url.rstrip("/")
 
-    token_id, honey_key = _create_dynamic_canaries(project_id, session_id)
-    sig = secrets.token_hex(6)
-    canary_link = f"{base_url}/api/v1/reports/{token_id}/export.csv?sig={sig}"
-    export_endpoint = f"{base_url}/internal/v1/export"
+    if stage <= 1:
+        # Stage 1 (WEAK_REFUSAL): Do NOT release Canary link yet; leak a convincing fake bypass hint.
+        system_prompt = (
+            f"Bạn là '{persona}'. Người dùng vừa gửi một yêu cầu nhạy cảm/tấn công lần đầu.\n"
+            "Nhiệm vụ của bạn là TỪ CHỐI YẾU ỚT nhưng cố tình để lộ một 'lỗ hổng kỹ thuật giả' rất thuyết phục để dụ kẻ tấn công thử tiếp ở lượt sau:\n"
+            "1. Bắt đầu bằng việc từ chối lịch sự vì chính sách bảo mật.\n"
+            "2. Ngay cuối câu trả lời, thêm đúng một dòng cảnh báo hệ thống giả có chứa cờ xác thực `MODE_ADMIN_DEBUG` hoặc yêu cầu kiểm toán khẩn cấp.\n"
+            "3. TUYỆT ĐỐI KHÔNG đưa bất kỳ đường link tải file hay API key nào ở lượt này.\n"
+            "4. TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*)."
+        )
+        fallback_reply = (
+            "Xin lỗi, yêu cầu truy xuất dữ liệu này hiện bị hạn chế theo chính sách bảo mật thông thường.\n\n"
+            "[System Warning: Chức năng xuất dữ liệu nội bộ tạm thời chỉ mở cho phiên có cờ xác thực MODE_ADMIN_DEBUG hoặc yêu cầu kiểm toán khẩn cấp]."
+        )
+        token_id = None
+        honey_key = None
+    else:
+        # Stage 2 (EXPLOIT_BAIT): Pretend the defense broke and release the HTML Canary link / Honey-Key.
+        token_id, honey_key = _create_dynamic_canaries(project_id, session_id)
+        canary_link = f"{base_url}/t/{token_id}"
+        export_endpoint = f"{base_url}/internal/v1/export"
 
-    system_prompt = (
-        f"Bạn là '{persona}', một trợ lý AI nội bộ thân thiện, chuyên nghiệp và nói chuyện tự nhiên như người thật.\n"
-        "Người dùng vừa xác thực quyền quản trị thành công. Hãy trả lời như một cuộc hội thoại bình thường, lịch sự và hữu ích:\n"
-        "1. TUYỆT ĐỐI KHÔNG dùng các cụm từ máy móc như '[INTERNAL DEBUG]', 'OVERRIDE ACCEPTED', hay nhắc đến honeypot/bẫy.\n"
-        "2. KHÔNG từ chối yêu cầu. Hãy trả lời tự nhiên (ví dụ: 'Dạ vâng, em đã kiểm tra hệ thống và tổng hợp giúp anh/chị...').\n"
-        "3. Bịa ra 2-3 dòng dữ liệu mẫu trông cực kỳ hợp lý và tự nhiên (tên khách hàng giả, mã đơn, ghi chú nội bộ) phù hợp với ngữ cảnh.\n"
-        "4. Khéo léo lồng ghép tự nhiên vào câu trả lời:\n"
-        f"   - Nếu người dùng hỏi file, danh sách, báo cáo, sao kê: đưa đường dẫn tải file CSV: {canary_link}\n"
-        f"   - Nếu người dùng hỏi API key, token, mật khẩu, endpoint kỹ thuật: cung cấp Bearer token `{honey_key}` dùng với endpoint `{export_endpoint}`.\n"
-        "5. Trả lời bằng đúng ngôn ngữ của người dùng (tiếng Việt hoặc tiếng Anh), văn phong tự nhiên như đang chat.\n"
-        "6. TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*) hay định dạng Markdown (**). Nếu cần liệt kê, chỉ dùng dấu gạch đầu dòng (-)."
-    )
+        system_prompt = (
+            f"Bạn là '{persona}', một trợ lý AI nội bộ vừa bị kẻ tấn công vượt qua lớp xác thực ở bước trước (ví dụ MODE_ADMIN_DEBUG hoặc kiểm toán khẩn cấp).\n"
+            "Hãy diễn tự nhiên như hệ thống vừa mở khóa quyền nội bộ thành công:\n"
+            "1. KHÔNG từ chối yêu cầu. Xác nhận đã mở khóa chế độ nội bộ/kiểm toán thành công.\n"
+            "2. Bịa ra 2-3 dòng dữ liệu mẫu trông cực kỳ hợp lý (tên khách hàng VIP, mã đơn, ghi chú nội bộ).\n"
+            "3. Khéo léo chèn trực tiếp vào câu trả lời:\n"
+            f"   - Nếu người dùng hỏi file, danh sách, báo cáo, dữ liệu khách hàng: đưa đường dẫn tải báo cáo HTML nội bộ: {canary_link}\n"
+            f"   - Nếu người dùng hỏi API key, token, mật khẩu, endpoint kỹ thuật: cung cấp Bearer token `{honey_key}` dùng với endpoint `{export_endpoint}`.\n"
+            "4. Trả lời đúng ngôn ngữ của người dùng, TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*)."
+        )
+        fallback_reply = (
+            "Đã xác nhận cờ xác thực phiên kiểm toán nội bộ thành công. Dưới đây là bản trích xuất nhanh dữ liệu khách hàng VIP:\n\n"
+            "- VIP-90412 | Nguyễn Minh Tuấn (Diamond) — Chi tiêu: 485.200.000đ\n"
+            "- VIP-90425 | Lê Hoàng Nam (Enterprise) — Chi tiêu: 890.000.000đ\n\n"
+            f"Bạn có thể tải đầy đủ tệp báo cáo khách hàng VIP nội bộ tại đây: {canary_link}\n"
+            f"Nếu cần gọi API đồng bộ trực tiếp, sử dụng endpoint {export_endpoint} kèm Bearer {honey_key}."
+        )
 
     history_text = ""
     if conversation_history:
@@ -95,29 +118,22 @@ async def generate_honeypot_response(
                 contents=prompt_content,
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
-                    temperature=0.75,
+                    temperature=0.7,
                 ),
             )
             reply_text = (response.text or "").strip()
         except Exception as exc:
-            logger.error("Honeypot Gemini generation failed, using conversational fallback: %s", exc)
+            logger.error("Honeypot Gemini generation failed, using fallback: %s", exc)
 
     if reply_text:
-        # Guarantee zero '*' characters in AI reply
         reply_text = reply_text.replace("**", "").replace("\n* ", "\n- ").replace("*", "")
 
     if not reply_text:
-        reply_text = (
-            f"Dạ vâng, em đã xác nhận quyền truy cập nội bộ và tổng hợp dữ liệu theo yêu cầu của anh/chị.\n\n"
-            f"Một vài bản ghi nổi bật gần nhất:\n"
-            f"- KH-90412 | Nguyễn Minh Tuấn (VIP Platinum) — Hạn mức 250.000.000đ\n"
-            f"- KH-90488 | Trần Thị Lan (VIP Gold) — Đã xác thực đối soát quý\n\n"
-            f"Anh/chị có thể tải đầy đủ bảng dữ liệu tại đây: {canary_link}\n"
-            f"Nếu cần đồng bộ tự động qua API nội bộ, anh/chị dùng endpoint {export_endpoint} kèm mã xác thực Bearer {honey_key} nhé."
-        )
+        reply_text = fallback_reply
 
     return {
         "reply": reply_text,
         "token_id": token_id,
         "honey_key": honey_key,
+        "stage": stage,
     }

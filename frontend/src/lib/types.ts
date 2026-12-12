@@ -114,3 +114,19 @@ export interface NotificationsResponse {
   notifications: NotificationItem[];
   unread_count: number;
 }
+
+export interface BannedDevice {
+  id: string;
+  project_id: string;
+  device_id: string;
+  ip_address: string;
+  user_agent: string | null;
+  reason: string | null;
+  banned_at: string;
+}
+
+export interface DeviceStatusResponse {
+  banned: boolean;
+  device_id: string;
+  ip: string;
+}

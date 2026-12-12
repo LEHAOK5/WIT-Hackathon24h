@@ -105,3 +105,25 @@ CREATE INDEX IF NOT EXISTS idx_notifications_created_at
 
 CREATE INDEX IF NOT EXISTS idx_notifications_is_read
     ON notifications (is_read, created_at DESC);
+
+-- ============================================================================
+-- 5. banned_devices: Persistent device & IP bans triggered by Multi-Stage Deception / Canary
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS banned_devices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    device_id TEXT NOT NULL,
+    ip_address TEXT NOT NULL,
+    user_agent TEXT,
+    reason TEXT,
+    banned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_banned_devices_project_id
+    ON banned_devices (project_id, banned_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_banned_devices_device_id
+    ON banned_devices (project_id, device_id);
+
+CREATE INDEX IF NOT EXISTS idx_banned_devices_ip_address
+    ON banned_devices (project_id, ip_address);
