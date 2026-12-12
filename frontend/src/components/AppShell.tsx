@@ -66,6 +66,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const canaryCacheRef = useRef<Record<string, CanaryToken[]>>({});
   const activeProjRef = useRef<string>(selectedProjectId);
   activeProjRef.current = selectedProjectId;
+  const canaryInFlightRef = useRef<boolean>(false);
 
   const selectedProject =
     projects.find((p) => p.id === selectedProjectId) || null;
@@ -75,14 +76,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       setCanaries([]);
       return;
     }
+    if (canaryInFlightRef.current) return;
+    canaryInFlightRef.current = true;
     try {
-      const list = await fetchProjectCanaries(projId);
+      const list = await fetchProjectCanaries(projId, 100);
       canaryCacheRef.current[projId] = list;
       if (activeProjRef.current === projId) {
         setCanaries(list);
       }
     } catch {
       // Ignore transient errors
+    } finally {
+      canaryInFlightRef.current = false;
     }
   }, []);
 
@@ -96,7 +101,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     loadRightPanelCanaries(selectedProjectId);
     const timer = setInterval(
       () => loadRightPanelCanaries(selectedProjectId),
-      2000
+      4000
     );
     return () => clearInterval(timer);
   }, [selectedProjectId, loadRightPanelCanaries]);
@@ -238,6 +243,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.label}
                   href={item.href}
+                  scroll={false}
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition-all ${
                     item.active
                       ? "bg-blue-50 text-blue-700 font-semibold border-l-4 border-[#1565C0] shadow-[0_2px_10px_rgba(21,101,192,0.08)]"
@@ -532,6 +538,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Link
               key={item.label}
               href={item.href}
+              scroll={false}
               title={item.label}
               className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
                 item.active

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import {
@@ -41,6 +42,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [currentUser, setCurrentUser] = useState<PlatformUser | null>(null);
   const [loadingAuth, setLoadingAuth] = useState<boolean>(true);
+  const lastSyncedTokenRef = useRef<string | null>(null);
 
   const refreshProjects = useCallback(async () => {
     try {
@@ -71,26 +73,109 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // Restore cached user profile immediately to avoid blocking UI on reload
+    try {
+      const cached = localStorage.getItem("witgate_user_profile");
+      if (cached) {
+        const parsed = JSON.parse(cached) as PlatformUser;
+        if (parsed && parsed.email) {
+          setCurrentUser(parsed);
+          setLoadingAuth(false);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     let mounted = true;
-    const syncSession = async (accessToken: string | null) => {
+    const syncSession = async (
+      accessToken: string | null,
+      sbUser?: {
+        id: string;
+        email?: string;
+        user_metadata?: Record<string, unknown>;
+      } | null
+    ) => {
       setUserAccessToken(accessToken);
       if (!accessToken) {
+        lastSyncedTokenRef.current = null;
+        try {
+          localStorage.removeItem("witgate_user_profile");
+        } catch {
+          // Ignore
+        }
         if (mounted) {
           setCurrentUser(null);
           setLoadingAuth(false);
         }
         return;
       }
+
+      // Immediately unblock UI with Supabase session user info if available
+      if (sbUser && sbUser.email && mounted) {
+        setCurrentUser((prev) => {
+          if (prev && prev.email === sbUser.email) return prev;
+          return {
+            id: sbUser.id,
+            auth_user_id: sbUser.id,
+            email: sbUser.email || "",
+            full_name:
+              (sbUser.user_metadata?.full_name as string | undefined) ||
+              (sbUser.user_metadata?.name as string | undefined) ||
+              null,
+            avatar_url:
+              (sbUser.user_metadata?.avatar_url as string | undefined) ||
+              (sbUser.user_metadata?.picture as string | undefined) ||
+              null,
+            role: "user",
+            is_suspended: false,
+            created_at: new Date().toISOString(),
+          };
+        });
+        setLoadingAuth(false);
+      }
+
+      if (lastSyncedTokenRef.current === accessToken) {
+        if (mounted) setLoadingAuth(false);
+        return;
+      }
+      lastSyncedTokenRef.current = accessToken;
+
       try {
         const res = await syncGoogleUser(accessToken);
         if (mounted) {
           setCurrentUser(res.user);
+          try {
+            localStorage.setItem(
+              "witgate_user_profile",
+              JSON.stringify(res.user)
+            );
+          } catch {
+            // Ignore
+          }
           await refreshProjects();
         }
-      } catch {
-        if (mounted) {
-          setUserAccessToken(null);
-          setCurrentUser(null);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const isAuthRejected =
+          msg.includes("401") ||
+          msg.includes("403") ||
+          msg.toLowerCase().includes("khóa") ||
+          msg.toLowerCase().includes("suspended");
+        if (isAuthRejected) {
+          lastSyncedTokenRef.current = null;
+          try {
+            localStorage.removeItem("witgate_user_profile");
+          } catch {
+            // Ignore
+          }
+          if (mounted) {
+            setUserAccessToken(null);
+            setCurrentUser(null);
+          }
+        } else {
+          // Transient backend error: keep user logged in and still attempt loading projects
+          refreshProjects();
         }
       } finally {
         if (mounted) setLoadingAuth(false);
@@ -98,11 +183,20 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     };
 
     supabase.auth.getSession().then(({ data }) => {
-      syncSession(data.session?.access_token || null);
+      syncSession(
+        data.session?.access_token || null,
+        data.session?.user || null
+      );
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      syncSession(session?.access_token || null);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        syncSession(null, null);
+        return;
+      }
+      if (session?.access_token) {
+        syncSession(session.access_token, session.user || null);
+      }
     });
 
     return () => {
@@ -112,6 +206,12 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   }, [refreshProjects]);
 
   const signOut = useCallback(async () => {
+    lastSyncedTokenRef.current = null;
+    try {
+      localStorage.removeItem("witgate_user_profile");
+    } catch {
+      // Ignore
+    }
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut();

@@ -266,13 +266,16 @@ function CommandCenterInner() {
   >({});
   const activeProjRef = useRef<string>(selectedProjectId);
   activeProjRef.current = selectedProjectId;
+  const telemetryInFlightRef = useRef<boolean>(false);
 
-  const loadTelemetry = useCallback(async (projectId: string) => {
+  const loadTelemetry = useCallback(async (projectId: string, force = false) => {
     if (!projectId) return;
+    if (!force && telemetryInFlightRef.current) return;
+    telemetryInFlightRef.current = true;
     try {
       const [logsData, canariesData, bannedData] = await Promise.all([
-        fetchProjectLogs(projectId),
-        fetchProjectCanaries(projectId),
+        fetchProjectLogs(projectId, 150),
+        fetchProjectCanaries(projectId, 150),
         fetchBannedDevices(projectId).catch(() => [] as BannedDevice[]),
       ]);
       telemetryCacheRef.current[projectId] = {
@@ -292,6 +295,8 @@ function CommandCenterInner() {
           err instanceof Error ? err.message : "Không thể tải dữ liệu giám sát"
         );
       }
+    } finally {
+      telemetryInFlightRef.current = false;
     }
   }, []);
 
@@ -313,10 +318,10 @@ function CommandCenterInner() {
       setCanaries([]);
       setBannedDevices([]);
     }
-    loadTelemetry(selectedProjectId);
+    loadTelemetry(selectedProjectId, true);
     const interval = setInterval(() => {
       loadTelemetry(selectedProjectId);
-    }, 2000);
+    }, 4000);
     return () => clearInterval(interval);
   }, [selectedProjectId, loadTelemetry]);
 
