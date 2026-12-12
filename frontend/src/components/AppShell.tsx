@@ -23,6 +23,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { NotificationCenter } from "@/components/NotificationCenter";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { usePortal } from "@/components/PortalContext";
 import { API_BASE_URL, fetchProjectCanaries } from "@/lib/api";
 import { CanaryToken } from "@/lib/types";
@@ -228,14 +229,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               alt="WIT-Gate Logo"
               className="w-10 h-10 object-contain shrink-0 drop-shadow-sm group-hover:scale-105 transition-transform"
             />
-            <div>
-              <div className="text-base font-extrabold text-[#0F172A] tracking-tight leading-none">
-                WIT-Gate
-              </div>
-              <div className="text-[11px] font-medium text-[#64748B] mt-1">
-                AI Defense Portal
-              </div>
-            </div>
+            <BrandWordmark subtitle="AI PORTAL" size="sm" />
           </Link>
 
           {/* Navigation Menu */}

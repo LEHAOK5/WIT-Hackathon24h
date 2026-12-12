@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Lock, Menu, Moon, Sun, X } from "lucide-react";
+import { BrandWordmark } from "@/components/BrandWordmark";
 
 const NAV_LINKS = [
   { label: "Giải pháp", href: "#section-03" },
@@ -52,14 +53,7 @@ export function LandingHeader() {
             alt="WIT-Gate Logo"
             className="w-10 h-10 object-contain shrink-0 drop-shadow-sm group-hover:scale-105 transition-transform"
           />
-          <div>
-            <span className="text-base font-extrabold tracking-tight text-[var(--color-text-heading)] block leading-none">
-              WIT-Gate
-            </span>
-            <span className="text-[10px] font-semibold text-[var(--color-text-muted)] tracking-wider">
-              WEBSITE · AI · BẢO MẬT SỐ
-            </span>
-          </div>
+          <BrandWordmark subtitle="AI DEFENSE" size="md" />
         </Link>
 
         {/* Clean Centered Nav (webcongnghe.net style) */}

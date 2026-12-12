@@ -22,6 +22,7 @@ import { usePortal } from "@/components/PortalContext";
 import { TechBackground } from "@/components/TechBackground";
 import { DefenseFunnelDiagram } from "@/components/landing/DefenseFunnelDiagram";
 import { OrbitalDefenseHub } from "@/components/OrbitalDefenseHub";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import {
   getSupabaseBrowserClient,
   isSupabaseOAuthConfigured,
@@ -168,14 +169,7 @@ export default function LoginPage() {
               alt="WIT-Gate Logo"
               className="w-11 h-11 object-contain shrink-0 drop-shadow-sm group-hover:scale-105 transition-transform"
             />
-            <div>
-              <div className="text-lg font-extrabold tracking-tight text-[#0F172A] leading-none">
-                WIT-Gate
-              </div>
-              <div className="text-[11px] font-medium text-[#64748B] mt-0.5">
-                AI Security, Honeypot &amp; Defense
-              </div>
-            </div>
+            <BrandWordmark subtitle="AI DEFENSE" size="md" />
           </Link>
 
           <nav className="hidden lg:flex items-center gap-8 text-[13px] font-semibold text-[#334155]">

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Github, Globe, Mail } from "lucide-react";
+import { BrandWordmark } from "@/components/BrandWordmark";
 
 const FOOTER_COLUMNS = [
   {
@@ -108,9 +109,7 @@ export function FinalCtaAndFooter() {
                   alt="WIT-Gate Logo"
                   className="w-9 h-9 object-contain shrink-0"
                 />
-                <span className="text-base font-extrabold text-[var(--color-text-heading)]">
-                  WIT-Gate
-                </span>
+                <BrandWordmark subtitle="AI DEFENSE" size="sm" />
               </Link>
               <p className="text-xs sm:text-sm text-[var(--color-text-body)] leading-relaxed max-w-xs">
                 Nền tảng Bảo vệ AI &amp; Honeypot Chủ động cho doanh nghiệp.
