@@ -25,7 +25,6 @@ import {
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { usePortal } from "@/components/PortalContext";
 import { API_BASE_URL, fetchProjectCanaries } from "@/lib/api";
-import { isSupabaseOAuthConfigured } from "@/lib/supabase";
 import { CanaryToken } from "@/lib/types";
 
 const PASTEL_AVATARS = [
@@ -55,7 +54,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isStandaloneRoute) return;
-    if (isSupabaseOAuthConfigured() && !loadingAuth && !currentUser) {
+    if (!loadingAuth && !currentUser) {
       router.replace("/login");
     }
   }, [isStandaloneRoute, loadingAuth, currentUser, router]);
@@ -188,6 +187,24 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   if (isStandaloneRoute) {
     return <>{children}</>;
+  }
+
+  if (loadingAuth || !currentUser) {
+    return (
+      <div className="min-h-screen bg-[#F2EFFA] flex items-center justify-center p-6">
+        <div className="rounded-[24px] bg-white px-8 py-6 shadow-[0_16px_34px_-10px_rgba(75,59,155,0.18)] text-center space-y-2">
+          <div className="w-10 h-10 rounded-xl bg-[#4B3B9B] text-white flex items-center justify-center mx-auto font-bold text-xs">
+            WG
+          </div>
+          <div className="text-sm font-bold text-[#1A1A2E]">
+            Đang kiểm tra phiên đăng nhập...
+          </div>
+          <div className="text-xs text-[#8E8EA9]">
+            Vui lòng đăng nhập tài khoản trước khi sử dụng WIT-Gate.
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
