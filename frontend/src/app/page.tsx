@@ -395,13 +395,13 @@ function CommandCenterInner() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Dark Credit-Card Style Project & API Key Cards */}
             <div className="lg:col-span-5 space-y-3.5">
-              <div className="flex items-center justify-between">
+              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.16)] flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#1A1A2E]">
                   Dự án &amp; Khóa API
                 </h2>
                 <Link
                   href="/projects"
-                  className="text-xs font-semibold text-[#4B3B9B] hover:text-[#3D2F82]"
+                  className="px-3 py-1 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-xs font-semibold text-[#4B3B9B] transition"
                 >
                   Quản lý ›
                 </Link>
@@ -502,17 +502,17 @@ function CommandCenterInner() {
 
             {/* Right: Conversation Logs Card List */}
             <div className="lg:col-span-7 space-y-3.5">
-              {/* Top Summary Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-4 text-xs">
-                  <span className="font-bold text-[#1A1A2E] tabular-nums">
+              {/* Top Summary Bar aligned with left header */}
+              <div className="min-h-[46px] rounded-2xl bg-white px-4 py-2 border border-white/90 shadow-[0_10px_24px_-8px_rgba(75,59,155,0.16)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-[#1A1A2E] tabular-nums pr-1">
                     {stats.totalEvents} yêu cầu
                   </span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#2ECC71] tabular-nums">
-                    ↑ Người dùng chính đáng ({stats.safeCount})
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#2ECC71]/15 font-semibold text-[#2ECC71] tabular-nums">
+                    ↑ Chính đáng ({stats.safeCount})
                   </span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#FF5A5F] tabular-nums">
-                    ↓ Bẫy Honeypot ({stats.honeypotCount})
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FF5A5F]/15 font-semibold text-[#FF5A5F] tabular-nums">
+                    ↓ Bẫy ({stats.honeypotCount})
                   </span>
                 </div>
 
@@ -521,7 +521,7 @@ function CommandCenterInner() {
                     type="button"
                     disabled={pageIdx === 0}
                     onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-                    className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center disabled:opacity-40 transition"
+                    className="w-7 h-7 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center disabled:opacity-40 transition"
                     aria-label="Trang trước"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -530,7 +530,7 @@ function CommandCenterInner() {
                     type="button"
                     disabled={pageIdx >= maxPage}
                     onClick={() => setPageIdx((p) => Math.min(maxPage, p + 1))}
-                    className="w-8 h-8 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center disabled:opacity-40 transition"
+                    className="w-7 h-7 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[#4B3B9B] flex items-center justify-center disabled:opacity-40 transition"
                     aria-label="Trang sau"
                   >
                     <ArrowRight className="h-3.5 w-3.5" />
