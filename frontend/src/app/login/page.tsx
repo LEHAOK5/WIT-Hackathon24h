@@ -327,6 +327,33 @@ export default function LoginPage() {
         </div>
       </section>
 
+      {/* EXECUTIVE SUMMARY CALLOUT (Italic gray, balanced layout) */}
+      <section className="bg-white border-b border-slate-100 py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto rounded-2xl bg-[#F8FAFC]/90 border border-slate-200/80 px-6 sm:px-10 py-7 sm:py-8 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
+          <div className="border-l-[3px] border-[#365DFF]/40 pl-5 sm:pl-6 space-y-3.5 italic text-[#64748B] text-sm sm:text-[15px] leading-[1.85]">
+            <p>
+              Hiện nay, ngày càng nhiều doanh nghiệp tích hợp Chatbot AI vào quy
+              trình chăm sóc khách hàng và vận hành nội bộ, nhưng các hệ thống
+              rất dễ bị khai thác qua các kỹ thuật như Prompt Injection hay
+              Jailbreak để đánh cắp dữ liệu nhạy cảm.
+            </p>
+            <p>
+              Các giải pháp phòng thủ truyền thống chủ yếu chỉ dừng lại ở việc
+              chặn thụ động hoặc từ chối trả lời, khiến kẻ tấn công dễ dàng thử
+              lại nhiều kịch bản để vượt rào trong khi doanh nghiệp không thu thập
+              được dấu vết hay danh tính kẻ gian.
+            </p>
+            <p>
+              Do đó, doanh nghiệp đang rất cần một cổng phòng thủ chủ động dạng
+              &ldquo;cắm là chạy&rdquo; như WIT-Gate — vừa lọc tấn công tốc độ
+              cao, vừa đánh lừa và truy vết ngược kẻ xấu bằng bẫy mật (Honeypot
+              &amp; Canary Token), đồng thời tự động khóa thiết bị vi phạm để bảo
+              vệ hệ thống toàn diện.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* SECTION 1: PROBLEMS GRID */}
       <section
         id="problems"
