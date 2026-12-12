@@ -19,6 +19,8 @@ import {
   Terminal,
 } from "lucide-react";
 import { usePortal } from "@/components/PortalContext";
+import { TechBackground } from "@/components/TechBackground";
+import { DefenseFunnelDiagram } from "@/components/landing/DefenseFunnelDiagram";
 import {
   getSupabaseBrowserClient,
   isSupabaseOAuthConfigured,
@@ -212,18 +214,22 @@ export default function LoginPage() {
       </header>
 
       {/* HERO SECTION (Asymmetric Executive Split - WebCongNghe style) */}
-      <section className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-slate-100 py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-[1290px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#F4F8FD] to-white border-b border-slate-200 py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
+        <TechBackground variant="hero" />
+        <div className="relative z-10 max-w-[1290px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
           {/* Left Hero Copy */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1d87d1]/10 text-[#1d87d1] text-xs font-bold tracking-wide">
-              <ShieldCheck className="h-4 w-4" />
+          <div className="lg:col-span-6 space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EEF2FF] border border-[#365DFF]/20 text-[#365DFF] text-xs font-bold tracking-wide">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#365DFF] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#365DFF]" />
+              </span>
               NỀN TẢNG BẢO MẬT AI CHO DOANH NGHIỆP
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-[#0F172A] leading-[1.12]">
+            <h1 className="text-3xl sm:text-5xl lg:text-[50px] font-extrabold tracking-tight text-[#0F172A] leading-[1.12]">
               Xây dựng hệ thống AI{" "}
-              <span className="text-[#1d87d1]">
+              <span className="bg-gradient-to-r from-[#365DFF] to-[#29B6F6] bg-clip-text text-transparent">
                 an toàn trước mọi cuộc tấn công.
               </span>
             </h1>
@@ -260,7 +266,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={handleGoogleLogin}
                 disabled={signingIn || loadingAuth}
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#1d87d1] hover:bg-[#166fae] text-white text-sm font-bold shadow-lg shadow-[#1d87d1]/25 transition disabled:opacity-50"
+                className="btn-cta-sheen inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#365DFF] hover:bg-[#2A4AD6] text-white text-sm font-bold shadow-lg shadow-[#365DFF]/25 transition disabled:opacity-50"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                   <path
@@ -280,7 +286,7 @@ export default function LoginPage() {
                 href="/admin"
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-[#0F172A] text-sm font-bold transition"
               >
-                <Lock className="h-4 w-4 text-[#1d87d1]" />
+                <Lock className="h-4 w-4 text-[#365DFF]" />
                 <span>Trang Super Admin</span>
               </Link>
             </div>
@@ -293,7 +299,7 @@ export default function LoginPage() {
                 <div className="text-[11px] text-[#64748B]">Độ trễ lọc AI</div>
               </div>
               <div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#1d87d1]">
+                <div className="text-xl sm:text-2xl font-extrabold text-[#365DFF]">
                   3 Tầng
                 </div>
                 <div className="text-[11px] text-[#64748B]">Đánh lừa chủ động</div>
@@ -307,72 +313,9 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Right Architecture Summary Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl bg-[#0F172A] text-white p-6 sm:p-7 shadow-2xl space-y-5 border border-slate-800">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-widest text-[#38BDF8]">
-                    WIT-GATE CORE SYSTEM
-                  </div>
-                  <div className="text-base font-bold mt-0.5">
-                    Kiến trúc Phòng thủ Thời gian thực
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  ACTIVE
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                <div className="rounded-xl bg-slate-800/70 border border-slate-700/70 p-3.5 flex items-start gap-3">
-                  <Cpu className="h-5 w-5 text-[#38BDF8] shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-xs font-bold">
-                      1. AI Context Assessment
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      Đọc ngữ cảnh hội thoại, phân biệt chính xác người dùng thật
-                      và hacker.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-slate-800/70 border border-slate-700/70 p-3.5 flex items-start gap-3">
-                  <Layers className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-xs font-bold">
-                      2. Multi-Stage Honeypot &amp; Canary
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      Dẫn dụ hacker tải/mở tệp giả để thu thập IP thật, GeoIP,
-                      thiết bị.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-slate-800/70 border border-slate-700/70 p-3.5 flex items-start gap-3">
-                  <ShieldAlert className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-xs font-bold">
-                      3. Guard.js Toàn Website
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      Tự động khóa toàn bộ website của bạn với thiết bị đã bị
-                      ban.
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-black/40 border border-slate-800 p-3 font-mono text-[11px] text-sky-300 flex items-center justify-between">
-                <span className="truncate">
-                  POST /v1/chat/completions • Gemini Ready
-                </span>
-                <Activity className="h-4 w-4 text-emerald-400 shrink-0 ml-2" />
-              </div>
-            </div>
+          {/* Right 3D Funnel Architecture Diagram */}
+          <div className="lg:col-span-6">
+            <DefenseFunnelDiagram />
           </div>
         </div>
       </section>
