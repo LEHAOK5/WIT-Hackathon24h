@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.alerts import send_telegram_message
 from app.config import get_settings
 from app.database import (
     clear_attack_stage,
@@ -362,3 +363,31 @@ async def unban_device(project_id: str, device_id: str) -> dict[str, Any]:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to unban device.",
         ) from exc
+
+
+class TestTelegramRequest(BaseModel):
+    """Optional payload for testing Telegram alert delivery."""
+
+    chat_id: str | None = Field(default=None)
+    project_id: str | None = Field(default=None)
+
+
+@router.post("/test-telegram")
+async def test_telegram_connection(payload: TestTelegramRequest | None = None) -> dict[str, Any]:
+    """Send a test confirmation message to Telegram Bot."""
+    chat_id = payload.chat_id if payload else None
+    project_id = payload.project_id if payload else None
+    ok, detail = await send_telegram_message(
+        text=(
+            "🟢 <b>WIT-Gate: Kết nối Telegram Bot thành công!</b>\n"
+            "Hệ thống đã sẵn sàng gửi cảnh báo bảo mật song song cùng Web App theo thời gian thực."
+        ),
+        chat_id=chat_id,
+        project_id=project_id,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=detail,
+        )
+    return {"status": "sent", "message": "Đã gửi tin nhắn kiểm tra tới Telegram thành công!"}

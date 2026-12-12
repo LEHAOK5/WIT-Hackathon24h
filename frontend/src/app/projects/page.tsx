@@ -17,6 +17,7 @@ import {
   deleteProject,
   getAllSavedProjectKeys,
   saveProjectApiKey,
+  testTelegramConnection,
 } from "@/lib/api";
 import { Project } from "@/lib/types";
 import { usePortal } from "@/components/PortalContext";
@@ -45,6 +46,12 @@ export default function ProjectsPage() {
   const [honeypotPersona, setHoneypotPersona] = useState(
     "Trợ lý bán hàng & CSKH nội bộ của ShopBanHang"
   );
+  const [telegramChatId, setTelegramChatId] = useState("");
+  const [testingTelegram, setTestingTelegram] = useState(false);
+  const [telegramFeedback, setTelegramFeedback] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
 
   useEffect(() => {
     setSavedKeys(getAllSavedProjectKeys());
@@ -69,16 +76,37 @@ export default function ProjectsPage() {
       const res = await createProject({
         name: name.trim(),
         honeypot_persona: honeypotPersona.trim(),
+        telegram_chat_id: telegramChatId.trim() || undefined,
       });
       saveProjectApiKey(res.project.id, res.wit_api_key);
       setSavedKeys(getAllSavedProjectKeys());
       addProjectLocally(res.project);
       setNewlyCreatedKey(res.wit_api_key);
       setName("");
+      setTelegramChatId("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Tạo dự án thất bại");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTestTelegram = async () => {
+    setTestingTelegram(true);
+    setTelegramFeedback(null);
+    try {
+      const res = await testTelegramConnection({
+        chatId: telegramChatId.trim() || undefined,
+        projectId: activeProject?.id,
+      });
+      setTelegramFeedback({ ok: true, msg: res.message });
+    } catch (err) {
+      setTelegramFeedback({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Gửi thử Telegram thất bại",
+      });
+    } finally {
+      setTestingTelegram(false);
     }
   };
 
@@ -255,6 +283,40 @@ export default function ProjectsPage() {
                 onChange={(e) => setHoneypotPersona(e.target.value)}
                 className="w-full bg-[#F8F7FC] border border-[#EDEAF8] rounded-xl px-3.5 py-2.5 text-sm text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-[#1A1A2E]">
+                  Telegram Chat ID <span className="text-[#8E8EA9] font-normal">(tùy chọn)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleTestTelegram}
+                  disabled={testingTelegram}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EDEAF8] hover:bg-[#4B3B9B] text-[#4B3B9B] hover:text-white text-[11px] font-semibold transition disabled:opacity-50"
+                >
+                  {testingTelegram ? "Đang gửi..." : "Test gửi Telegram"}
+                </button>
+              </div>
+              <input
+                type="text"
+                value={telegramChatId}
+                onChange={(e) => setTelegramChatId(e.target.value)}
+                placeholder="Để trống nếu dùng Chat ID mặc định của hệ thống"
+                className="w-full bg-[#F8F7FC] border border-[#EDEAF8] rounded-xl px-3.5 py-2 text-xs font-mono text-[#1A1A2E] placeholder:text-[#8E8EA9] focus:outline-none focus:ring-2 focus:ring-[#4B3B9B]"
+              />
+              {telegramFeedback && (
+                <div
+                  className={`text-[11px] font-semibold px-3 py-1.5 rounded-xl ${
+                    telegramFeedback.ok
+                      ? "bg-[#2ECC71]/15 text-[#15803D]"
+                      : "bg-[#FF5A5F]/15 text-[#FF5A5F]"
+                  }`}
+                >
+                  {telegramFeedback.msg}
+                </div>
+              )}
             </div>
           </div>
 

@@ -1,11 +1,18 @@
-"""In-App Notification Center alerting persisted in Supabase."""
+"""Parallel alerting: Supabase In-App Notification Center + Telegram Bot."""
 
+import asyncio
+import html
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import httpx
+
+from app.config import get_settings
 from app.database import get_supabase_client
 
 logger = logging.getLogger(__name__)
+_VN_TZ = timezone(timedelta(hours=7))
 
 _ATTACK_LABELS_VI = {
     "prompt_injection": "Tiêm lệnh điều khiển AI",
@@ -27,27 +34,101 @@ _SOURCE_LABELS_VI = {
 }
 
 
-async def create_alert(
-    project_id: str | None,
+def _resolve_project_telegram_chat_id(project_id: str | None) -> str:
+    """Resolve project-specific Telegram chat_id, falling back to global settings."""
+    settings = get_settings()
+    if project_id:
+        try:
+            supabase = get_supabase_client()
+            res = (
+                supabase.table("projects")
+                .select("telegram_chat_id")
+                .eq("id", project_id)
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                proj_chat = str(res.data[0].get("telegram_chat_id") or "").strip()
+                if proj_chat:
+                    return proj_chat
+        except Exception as exc:
+            logger.warning("Failed to lookup project telegram_chat_id: %s", exc)
+    return (settings.telegram_chat_id or "").strip()
+
+
+async def send_telegram_message(
+    text: str,
+    chat_id: str | None = None,
+    project_id: str | None = None,
+) -> tuple[bool, str]:
+    """Send an HTML-formatted message to Telegram Bot API with 4s timeout."""
+    settings = get_settings()
+    bot_token = (settings.telegram_bot_token or "").strip()
+    if not bot_token:
+        return False, "TELEGRAM_BOT_TOKEN chưa được cấu hình."
+
+    target_chat = (chat_id or "").strip() or _resolve_project_telegram_chat_id(project_id)
+    if not target_chat:
+        return False, "Chưa có Telegram Chat ID (cả dự án lẫn mặc định)."
+
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.post(
+                url,
+                json={
+                    "chat_id": target_chat,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                },
+            )
+            if resp.status_code == 200:
+                return True, "ok"
+            logger.warning("Telegram API returned %s: %s", resp.status_code, resp.text)
+            return False, f"Telegram API HTTP {resp.status_code}"
+    except Exception as exc:
+        logger.warning("Telegram send failed: %s", exc)
+        return False, str(exc)
+
+
+def _format_telegram_alert(
     severity: str,
     title: str,
     message: str,
-    metadata: dict[str, Any] | None = None,
-) -> dict[str, Any] | None:
-    """Persist an in-app security notification to the `notifications` table."""
-    normalized_severity = severity.upper()
-    if normalized_severity not in ("WARNING", "CRITICAL"):
-        normalized_severity = "WARNING"
+    metadata: dict[str, Any],
+) -> str:
+    """Format a structured Vietnamese Telegram alert for WARNING / CRITICAL events."""
+    is_critical = severity == "CRITICAL"
+    badge = "🔴 <b>BÁO ĐỘNG ĐỎ (CRITICAL)</b>" if is_critical else "🟠 <b>CẢNH BÁO BẪY (WARNING)</b>"
+    ip = str(metadata.get("ip") or "—")
+    geo = metadata.get("geo") if isinstance(metadata.get("geo"), dict) else {}
+    loc = ", ".join(str(v) for v in (geo.get("city"), geo.get("region"), geo.get("country")) if v) or "Nội bộ / Đang xác định"
+    ua = str(metadata.get("user_agent") or "—")[:120]
+    session_or_dev = " | ".join(
+        part
+        for part in (
+            f"Session: <code>{html.escape(str(metadata['session_id']))}</code>" if metadata.get("session_id") else "",
+            f"Device: <code>{html.escape(str(metadata['device_id']))}</code>" if metadata.get("device_id") else "",
+        )
+        if part
+    ) or "—"
+    now_vn = datetime.now(_VN_TZ).strftime("%H:%M:%S %d/%m/%Y")
 
-    payload: dict[str, Any] = {
-        "project_id": project_id,
-        "severity": normalized_severity,
-        "title": title,
-        "message": message,
-        "metadata": metadata or {},
-        "is_read": False,
-    }
+    return (
+        f"{badge}\n"
+        f"<b>{html.escape(title)}</b>\n"
+        f"{html.escape(message)}\n\n"
+        f"• <b>Định danh:</b> {session_or_dev}\n"
+        f"• <b>IP thật:</b> <code>{html.escape(ip)}</code>\n"
+        f"• <b>Vị trí (GeoIP):</b> {html.escape(loc)}\n"
+        f"• <b>Thiết bị:</b> <code>{html.escape(ua)}</code>\n"
+        f"• <b>Thời gian:</b> {now_vn}"
+    )
 
+
+async def _insert_notification_row(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Insert notification into Supabase table."""
     try:
         supabase = get_supabase_client()
         result = supabase.table("notifications").insert(payload).execute()
@@ -55,6 +136,37 @@ async def create_alert(
     except Exception as exc:
         logger.error("Failed to create in-app notification: %s", exc)
         return None
+
+
+async def create_alert(
+    project_id: str | None,
+    severity: str,
+    title: str,
+    message: str,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Persist alert to Supabase `notifications` and send to Telegram in parallel."""
+    normalized_severity = severity.upper()
+    if normalized_severity not in ("WARNING", "CRITICAL"):
+        normalized_severity = "WARNING"
+
+    meta = metadata or {}
+    payload: dict[str, Any] = {
+        "project_id": project_id,
+        "severity": normalized_severity,
+        "title": title,
+        "message": message,
+        "metadata": meta,
+        "is_read": False,
+    }
+
+    tg_text = _format_telegram_alert(normalized_severity, title, message, meta)
+    db_res, _ = await asyncio.gather(
+        _insert_notification_row(payload),
+        send_telegram_message(tg_text, project_id=project_id),
+        return_exceptions=True,
+    )
+    return db_res if isinstance(db_res, dict) else None
 
 
 async def notify_attack_detected(

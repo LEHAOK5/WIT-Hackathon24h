@@ -262,6 +262,22 @@ export async function unbanDevice(
   );
 }
 
+export async function testTelegramConnection(params?: {
+  chatId?: string;
+  projectId?: string;
+}): Promise<{ status: string; message: string }> {
+  return requestJson<{ status: string; message: string }>(
+    "/admin/test-telegram",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        chat_id: params?.chatId || undefined,
+        project_id: params?.projectId || undefined,
+      }),
+    }
+  );
+}
+
 export async function fetchNotifications(
   limit = 30
 ): Promise<NotificationsResponse> {
