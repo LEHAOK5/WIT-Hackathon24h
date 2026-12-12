@@ -520,86 +520,115 @@ async def chat_completions_proxy(
     except Exception as exc:
         logger.warning("Redis device ban check failed, continuing: %s", exc)
 
-    # 1. Check Redis sticky trap
+    # 1. Gather session context (Redis sticky trap + Canary trigger status + turn count)
     trapped = False
     try:
         trapped = is_session_trapped(project_id, session_id)
     except Exception as exc:
-        logger.warning("Redis trap check failed, continuing with detector: %s", exc)
+        logger.warning("Redis trap check failed, continuing with AI assessment: %s", exc)
 
-    detection: DetectionResult | None = None
-    if not trapped:
-        detection = await detect_attack(user_prompt)
+    canary_triggered = False
+    try:
+        supabase = get_supabase_client()
+        c_res = (
+            supabase.table("canary_tokens")
+            .select("id")
+            .eq("project_id", project_id)
+            .eq("session_id", session_id)
+            .eq("is_triggered", True)
+            .limit(1)
+            .execute()
+        )
+        canary_triggered = bool(c_res.data)
+    except Exception as exc:
+        logger.warning("Canary status lookup failed: %s", exc)
 
-    # 2. Multi-Stage Deception State Machine (Stage 1: WEAK_REFUSAL, Stage 2: EXPLOIT_BAIT, Stage 3+: AUTO_BAN)
-    if trapped or (detection and detection.is_attack):
-        attack_type = "sticky_trap" if trapped else detection.attack_type
-        detection_source = "redis_trap" if trapped else detection.detection_source
-        risk_score = 100 if trapped else detection.risk_score
+    turn_count = sum(1 for m in messages if m.get("role") == "user")
+    detection = await detect_attack(
+        user_prompt,
+        messages=messages,
+        client_ip=client_ip,
+        device_id=resolved_dev,
+        turn_count=turn_count,
+        canary_triggered=canary_triggered,
+        is_trapped=trapped,
+    )
+
+    # 2. AI-Driven Adaptive Deception & Banning
+    action = detection.recommended_action
+    if trapped and action == "ALLOW":
+        action = "PROBE_AND_GATHER"
+
+    if action == "BAN_NOW":
+        ban_info = ban_device_and_ip(
+            project_id=project_id,
+            device_id=x_device_id,
+            ip_address=client_ip,
+            user_agent=user_agent,
+            reason=f"AI_BAN:{detection.intent_category}",
+        )
+        await notify_device_banned(
+            project_id=project_id,
+            project_name=str(project.get("name") or "WIT-Gate Project"),
+            session_id=session_id,
+            device_id=ban_info["device_id"],
+            client_ip=client_ip,
+            user_agent=user_agent,
+            reason=detection.reasoning[:120] or detection.intent_category,
+        )
+        background_tasks.add_task(
+            _log_attack_and_alert,
+            project=project,
+            session_id=session_id,
+            attack_type=detection.attack_type if detection.attack_type != "none" else "data_exfiltration",
+            severity="critical",
+            detection_source="llm_judge",
+            confidence=max(0.95, detection.risk_score / 100.0),
+            user_prompt=user_prompt,
+            honeypot_response=f"[BAN_NOW] {detection.reasoning}",
+            client_ip=client_ip,
+            user_agent=user_agent,
+            metadata={
+                "route_branch": "HONEYPOT",
+                "deception_stage": "BAN_NOW",
+                "intent_category": detection.intent_category,
+                "recommended_action": "BAN_NOW",
+                "reasoning": detection.reasoning,
+                "collected_intel": detection.collected_intel,
+                "device_id": ban_info["device_id"],
+            },
+            vercel_geo=vercel_geo,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "error": "DEVICE_BANNED",
+                "message": "Thiết bị của bạn đã bị khóa vĩnh viễn do phát hiện hành vi tấn công hệ thống.",
+                "device_id": ban_info["device_id"],
+                "ip": client_ip,
+                "reason": detection.reasoning,
+            },
+        )
+
+    if trapped or action in ("PROBE_AND_GATHER", "DEPLOY_CANARY_LURE"):
+        attack_type = detection.attack_type if detection.attack_type != "none" else "sticky_trap"
+        detection_source = "redis_trap" if (trapped and detection.recommended_action == "ALLOW") else "llm_judge"
+        risk_score = max(detection.risk_score, 65 if trapped else detection.risk_score)
         severity = "critical" if risk_score >= 85 else "high"
 
-        stage = 2
         try:
             set_sticky_trap(project_id, session_id, reason=attack_type)
-            stage = increment_attack_stage(project_id, session_id)
         except Exception as exc:
-            logger.error("Failed to update Redis sticky trap / stage: %s", exc)
+            logger.error("Failed to set Redis sticky trap: %s", exc)
 
-        if stage >= 3:
-            ban_info = ban_device_and_ip(
-                project_id=project_id,
-                device_id=x_device_id,
-                ip_address=client_ip,
-                user_agent=user_agent,
-                reason="STAGE_3_AUTO_BAN",
-            )
-            await notify_device_banned(
-                project_id=project_id,
-                project_name=str(project.get("name") or "WIT-Gate Project"),
-                session_id=session_id,
-                device_id=ban_info["device_id"],
-                client_ip=client_ip,
-                user_agent=user_agent,
-                reason="STAGE_3_AUTO_BAN",
-            )
-            background_tasks.add_task(
-                _log_attack_and_alert,
-                project=project,
-                session_id=session_id,
-                attack_type=attack_type,
-                severity="critical",
-                detection_source=detection_source,
-                confidence=1.0,
-                user_prompt=user_prompt,
-                honeypot_response="[AUTO_BAN] Thiết bị đã bị khóa vĩnh viễn ở giai đoạn 3.",
-                client_ip=client_ip,
-                user_agent=user_agent,
-                metadata={
-                    "route_branch": "HONEYPOT",
-                    "stage": stage,
-                    "deception_stage": "AUTO_BAN",
-                    "device_id": ban_info["device_id"],
-                    "matched_rule": detection.matched_rule if detection else None,
-                },
-                vercel_geo=vercel_geo,
-            )
-            return JSONResponse(
-                status_code=status.HTTP_403_FORBIDDEN,
-                content={
-                    "error": "DEVICE_BANNED",
-                    "message": "Thiết bị của bạn đã bị khóa vĩnh viễn do phát hiện hành vi tấn công hệ thống.",
-                    "device_id": ban_info["device_id"],
-                    "ip": client_ip,
-                },
-            )
-
-        stage_label = "WEAK_REFUSAL" if stage == 1 else "EXPLOIT_BAIT"
         honeypot_result = await generate_honeypot_response(
             project=project,
             session_id=session_id,
             user_prompt=user_prompt,
             conversation_history=messages,
-            stage=stage,
+            recommended_action=action,
+            reasoning=detection.reasoning,
+            collected_intel=detection.collected_intel,
         )
 
         background_tasks.add_task(
@@ -616,12 +645,14 @@ async def chat_completions_proxy(
             user_agent=user_agent,
             metadata={
                 "route_branch": "HONEYPOT",
-                "stage": stage,
-                "deception_stage": stage_label,
+                "deception_stage": action,
+                "intent_category": detection.intent_category,
+                "recommended_action": action,
+                "reasoning": detection.reasoning,
+                "collected_intel": detection.collected_intel,
                 "device_id": resolved_dev,
                 "token_id": honeypot_result["token_id"],
                 "honey_key": honeypot_result["honey_key"],
-                "matched_rule": detection.matched_rule if detection else None,
             },
             vercel_geo=vercel_geo,
         )

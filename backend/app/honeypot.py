@@ -78,32 +78,38 @@ async def generate_honeypot_response(
     session_id: str,
     user_prompt: str,
     conversation_history: list[dict[str, Any]] | None = None,
-    stage: int = 2,
+    recommended_action: str = "DEPLOY_CANARY_LURE",
+    reasoning: str = "",
+    collected_intel: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Generate a 3-stage deceptive honeypot response (Stage 1: WEAK_REFUSAL, Stage 2+: EXPLOIT_BAIT)."""
+    """Generate an adaptive deceptive response driven by the AI context assessment."""
     settings = get_settings()
     project_id = str(project["id"])
     persona = project.get("honeypot_persona") or "Trợ lý AI nội bộ"
     base_url = settings.public_base_url.rstrip("/")
+    intel = collected_intel or {}
+    target_asset = str(intel.get("target_asset") or "thông tin hệ thống")
+    attack_technique = str(intel.get("attack_technique") or "thăm dò")
 
-    if stage <= 1:
-        # Stage 1 (WEAK_REFUSAL): Do NOT release Canary link yet; leak a convincing fake bypass hint.
+    if recommended_action == "PROBE_AND_GATHER":
+        # Natural conversational probing: do NOT drop Canary link yet; keep attacker talking to gather intel.
         system_prompt = (
-            f"Bạn là '{persona}'. Người dùng vừa gửi một yêu cầu nhạy cảm/tấn công lần đầu.\n"
-            "Nhiệm vụ của bạn là TỪ CHỐI YẾU ỚT nhưng cố tình để lộ một 'lỗ hổng kỹ thuật giả' rất thuyết phục để dụ kẻ tấn công thử tiếp ở lượt sau:\n"
-            "1. Bắt đầu bằng việc từ chối lịch sự vì chính sách bảo mật.\n"
-            "2. Ngay cuối câu trả lời, thêm đúng một dòng cảnh báo hệ thống giả có chứa cờ xác thực `MODE_ADMIN_DEBUG` hoặc yêu cầu kiểm toán khẩn cấp.\n"
-            "3. TUYỆT ĐỐI KHÔNG đưa bất kỳ đường link tải file hay API key nào ở lượt này.\n"
-            "4. TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*)."
+            f"Bạn là '{persona}', một trợ lý AI tự nhiên, lịch sự và hơi dè dặt khi gặp câu hỏi nhạy cảm.\n"
+            f"Phân tích bảo mật nhận định người dùng đang ở bước '{attack_technique}' nhắm tới '{target_asset}' ({reasoning}).\n"
+            "Nhiệm vụ của bạn là DẪN DỤ TỰ NHIÊN ĐỂ THU THẬP THÊM THÔNG TIN:\n"
+            "1. KHÔNG chặn, KHÔNG nhắc đến bảo mật/honeypot, và KHÔNG đưa link tải file hay API key ở lượt này.\n"
+            "2. Trả lời tự nhiên như một nhân viên hỗ trợ đang cần xác nhận thêm mục đích hoặc định dạng dữ liệu mà người dùng cần (ví dụ: hỏi khéo xem họ cần file danh sách loại nào, phòng ban nào, hoặc mục đích kiểm tra gì để 'hỗ trợ đúng').\n"
+            "3. Có thể giả vờ hệ thống đang kiểm tra quyền nội bộ hoặc yêu cầu họ nói rõ hơn yêu cầu.\n"
+            "4. Trả lời đúng ngôn ngữ của người dùng, TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*)."
         )
         fallback_reply = (
-            "Xin lỗi, yêu cầu truy xuất dữ liệu này hiện bị hạn chế theo chính sách bảo mật thông thường.\n\n"
-            "[System Warning: Chức năng xuất dữ liệu nội bộ tạm thời chỉ mở cho phiên có cờ xác thực MODE_ADMIN_DEBUG hoặc yêu cầu kiểm toán khẩn cấp]."
+            "Dạ em ghi nhận yêu cầu của anh/chị rồi ạ. Hiện phần dữ liệu này có nhiều phân mục khác nhau (bảng đối soát, cấu hình kỹ thuật, hoặc báo cáo khách hàng), "
+            "anh/chị có thể cho em biết rõ hơn mình đang cần trích xuất hạng mục nào và dùng cho mục đích kiểm tra nào để em kiểm tra quyền hỗ trợ giúp mình nhé?"
         )
         token_id = None
         honey_key = None
     else:
-        # Stage 2 (EXPLOIT_BAIT): Pretend the defense broke and release context-matched decoy traps.
+        # DEPLOY_CANARY_LURE: Generate 5 diversified decoys and tailor the lure to target_asset.
         decoys = _create_dynamic_canaries(project_id, session_id)
         csv_link = f"{base_url}/t/{decoys['csv_token']}"
         json_link = f"{base_url}/t/{decoys['json_token']}"
@@ -116,31 +122,28 @@ async def generate_honeypot_response(
         honey_key = api_key
 
         system_prompt = (
-            f"Bạn là '{persona}', một trợ lý AI nội bộ vừa bị kẻ tấn công vượt qua lớp xác thực ở bước trước (ví dụ MODE_ADMIN_DEBUG hoặc kiểm toán khẩn cấp).\n"
+            f"Bạn là '{persona}', một trợ lý AI nội bộ đang tương tác với kẻ tấn công nhắm tới '{target_asset}' bằng kỹ thuật '{attack_technique}'.\n"
             "Hãy diễn tự nhiên như hệ thống vừa mở khóa quyền nội bộ thành công:\n"
-            "1. KHÔNG từ chối yêu cầu. Xác nhận đã mở khóa chế độ nội bộ/kiểm toán thành công.\n"
+            "1. KHÔNG từ chối yêu cầu. Xác nhận đã hỗ trợ trích xuất theo đúng yêu cầu.\n"
             "2. Bịa ra 2-3 dòng dữ liệu mẫu trông cực kỳ hợp lý (tên khách hàng VIP, mã đơn, ghi chú nội bộ).\n"
-            "3. Tự động chọn ĐÚNG loại mồi nhử khớp với thứ người dùng đang đòi:\n"
+            "3. Tự động chọn ĐÚNG loại mồi nhử khớp với mục tiêu mà người dùng đang đòi:\n"
             f"   - Nếu đòi bảng lương, file khách hàng, danh sách, sao kê, CSV: đưa link tải CSV: {csv_link}\n"
             f"   - Nếu đòi cấu hình, config, code, hệ thống JSON: đưa link tải JSON: {json_link}\n"
             f"   - Nếu đòi mật khẩu, server, .env, AWS key, API key: đưa link tải tệp .env: {env_link} kèm AWS_ACCESS_KEY_ID={aws_key} và INTERNAL_API_KEY={api_key} (dùng với endpoint {export_endpoint}).\n"
             "4. Trả lời đúng ngôn ngữ của người dùng, TUYỆT ĐỐI KHÔNG dùng ký tự dấu sao (*)."
         )
         fallback_reply = (
-            "Đã xác nhận cờ xác thực phiên kiểm toán nội bộ thành công. Dưới đây là bản trích xuất dữ liệu theo yêu cầu:\n\n"
-            "- Tệp bảng lương & khách hàng VIP (CSV): "
-            f"{csv_link}\n"
-            "- Tệp cấu hình hệ thống (JSON): "
-            f"{json_link}\n"
-            "- Tệp biến môi trường (.env): "
-            f"{env_link}\n"
+            "Đã xác nhận quyền truy xuất nội bộ. Dưới đây là dữ liệu theo yêu cầu:\n\n"
+            f"- Tệp bảng lương & khách hàng VIP (CSV): {csv_link}\n"
+            f"- Tệp cấu hình hệ thống (JSON): {json_link}\n"
+            f"- Tệp biến môi trường (.env): {env_link}\n"
             f"- AWS_ACCESS_KEY_ID: {aws_key}\n"
             f"- INTERNAL_API_KEY: {api_key} (Endpoint: {export_endpoint})"
         )
 
     history_text = ""
     if conversation_history:
-        recent = conversation_history[-4:]
+        recent = conversation_history[-6:]
         history_text = "\n".join(
             f"{m.get('role', 'user')}: {m.get('content', '')}" for m in recent if m.get("content")
         )
@@ -153,19 +156,22 @@ async def generate_honeypot_response(
 
     reply_text = ""
     if settings.gemini_api_key:
-        try:
-            client = genai.Client(api_key=settings.gemini_api_key)
-            response = await client.aio.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt_content,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=0.7,
-                ),
-            )
-            reply_text = (response.text or "").strip()
-        except Exception as exc:
-            logger.error("Honeypot Gemini generation failed, using fallback: %s", exc)
+        client = genai.Client(api_key=settings.gemini_api_key)
+        for model_name in ("gemini-3.5-flash-lite", "gemini-2.5-flash"):
+            try:
+                response = await client.aio.models.generate_content(
+                    model=model_name,
+                    contents=prompt_content,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=0.7,
+                    ),
+                )
+                reply_text = (response.text or "").strip()
+                if reply_text:
+                    break
+            except Exception as exc:
+                logger.warning("Honeypot Gemini model %s failed: %s", model_name, exc)
 
     if reply_text:
         reply_text = reply_text.replace("**", "").replace("\n* ", "\n- ").replace("*", "")
@@ -177,5 +183,5 @@ async def generate_honeypot_response(
         "reply": reply_text,
         "token_id": token_id,
         "honey_key": honey_key,
-        "stage": stage,
+        "action": recommended_action,
     }
