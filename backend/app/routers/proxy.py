@@ -27,22 +27,72 @@ router = APIRouter(tags=["proxy"])
 _GEOIP_CACHE: dict[str, dict[str, Any]] = {}
 
 
-async def _lookup_geoip_cached(ip: str) -> dict[str, Any]:
-    """Fetch GeoIP metadata from ipinfo.io with in-memory cache."""
+async def _lookup_geoip_cached(
+    ip: str, vercel_geo: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Resolve GeoIP + coordinates using Vercel headers, ipinfo.io, and ip-api fallback."""
+    base_geo: dict[str, Any] = {"ip": ip}
+    if vercel_geo:
+        for k, v in vercel_geo.items():
+            if v:
+                base_geo[k] = v
+
     if not ip or ip in ("unknown", "127.0.0.1", "::1"):
-        return {"ip": ip, "note": "local_or_unknown"}
+        return {**base_geo, "note": "local_or_unknown"}
+
     if ip in _GEOIP_CACHE:
-        return _GEOIP_CACHE[ip]
+        cached = _GEOIP_CACHE[ip]
+        return {**cached, **{k: v for k, v in base_geo.items() if v}}
+
+    # 1. Try ipinfo.io
     try:
         async with httpx.AsyncClient(timeout=2.5) as client:
             resp = await client.get(f"https://ipinfo.io/{ip}/json")
             if resp.status_code == 200:
                 data = resp.json()
-                _GEOIP_CACHE[ip] = data
-                return data
+                if data.get("loc") or data.get("city"):
+                    merged = {**data, **{k: v for k, v in base_geo.items() if v}}
+                    _GEOIP_CACHE[ip] = merged
+                    return merged
     except httpx.HTTPError as exc:
-        logger.warning("Proxy GeoIP lookup failed for %s: %s", ip, exc)
-    return {"ip": ip}
+        logger.warning("ipinfo.io lookup failed for %s: %s", ip, exc)
+
+    # 2. Fallback to ip-api.com for lat/lon coordinates & city
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            resp = await client.get(
+                f"http://ip-api.com/json/{ip}?fields=status,country,regionName,city,lat,lon,isp,query"
+            )
+            if resp.status_code == 200:
+                d = resp.json()
+                if d.get("status") == "success":
+                    merged = {
+                        "ip": ip,
+                        "city": d.get("city"),
+                        "region": d.get("regionName"),
+                        "country": d.get("country"),
+                        "org": d.get("isp"),
+                        "loc": f"{d['lat']},{d['lon']}" if "lat" in d and "lon" in d else None,
+                        **{k: v for k, v in base_geo.items() if v},
+                    }
+                    _GEOIP_CACHE[ip] = merged
+                    return merged
+    except httpx.HTTPError as exc:
+        logger.warning("ip-api.com lookup failed for %s: %s", ip, exc)
+
+    return base_geo
+
+
+def _extract_vercel_geo(request: Request) -> dict[str, Any]:
+    """Extract GeoIP + lat/lon headers injected by Vercel Edge Network."""
+    lat = request.headers.get("x-vercel-ip-latitude")
+    lon = request.headers.get("x-vercel-ip-longitude")
+    return {
+        "city": request.headers.get("x-vercel-ip-city"),
+        "region": request.headers.get("x-vercel-ip-country-region"),
+        "country": request.headers.get("x-vercel-ip-country"),
+        "loc": f"{lat},{lon}" if lat and lon else None,
+    }
 
 
 def _extract_client_ip(request: Request) -> str:
@@ -124,9 +174,10 @@ async def _log_attack_and_alert(
     client_ip: str,
     user_agent: str,
     metadata: dict[str, Any],
+    vercel_geo: dict[str, Any] | None = None,
 ) -> None:
     """Persist attack forensics (IP, GeoIP, UA, Canary) to Supabase and create alert."""
-    geo_info = await _lookup_geoip_cached(client_ip)
+    geo_info = await _lookup_geoip_cached(client_ip, vercel_geo=vercel_geo)
     enriched_metadata = {
         **metadata,
         "ip": client_ip,
@@ -173,9 +224,10 @@ async def _log_production_request(
     client_ip: str,
     user_agent: str,
     model: str,
+    vercel_geo: dict[str, Any] | None = None,
 ) -> None:
     """Persist safe PRODUCTION traffic metadata (IP, GeoIP, UA) to attack_logs."""
-    geo_info = await _lookup_geoip_cached(client_ip)
+    geo_info = await _lookup_geoip_cached(client_ip, vercel_geo=vercel_geo)
     try:
         supabase = get_supabase_client()
         supabase.table("attack_logs").insert(
@@ -289,6 +341,7 @@ async def chat_completions_proxy(
         logger.warning("Redis rate limit check failed, failing open: %s", exc)
 
     user_agent = request.headers.get("user-agent", "unknown")
+    vercel_geo = _extract_vercel_geo(request)
     session_id = x_session_id or str(body.get("user") or "").strip() or client_ip
     project_id = str(project["id"])
     requested_model = str(body.get("model") or project.get("upstream_model") or "gpt-4o-mini")
@@ -343,6 +396,7 @@ async def chat_completions_proxy(
                 "honey_key": honeypot_result["honey_key"],
                 "matched_rule": detection.matched_rule if detection else None,
             },
+            vercel_geo=vercel_geo,
         )
 
         if is_stream:
@@ -395,6 +449,7 @@ async def chat_completions_proxy(
             client_ip=client_ip,
             user_agent=user_agent,
             model=requested_model,
+            vercel_geo=vercel_geo,
         )
         return StreamingResponse(
             stream_generator(),
@@ -425,6 +480,7 @@ async def chat_completions_proxy(
         client_ip=client_ip,
         user_agent=user_agent,
         model=requested_model,
+        vercel_geo=vercel_geo,
     )
     return JSONResponse(
         content=resp_json,

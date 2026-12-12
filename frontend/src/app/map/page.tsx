@@ -653,7 +653,7 @@ export default function AttackerMapPage() {
                 </div>
               </div>
               <div>
-                <div className="text-white/60 text-[11px]">Vị trí GeoIP</div>
+                <div className="text-white/60 text-[11px]">Vị trí &amp; Tọa độ</div>
                 <div className="font-semibold text-white">
                   {[
                     selectedSession.geo.city,
@@ -663,8 +663,8 @@ export default function AttackerMapPage() {
                     .filter(Boolean)
                     .join(", ") || "Nội bộ / Đang xác định"}
                 </div>
-                <div className="font-mono text-white/60">
-                  Mức độ: {DANGER_META[selectedSession.dangerLevel].label}
+                <div className="font-mono text-[#38D9D6]">
+                  Tọa độ: {selectedSession.geo.loc || "Chưa xác định"}
                 </div>
               </div>
               <div>
@@ -846,6 +846,9 @@ export default function AttackerMapPage() {
                                 <div className="text-[11px] text-[#8E8EA9] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono">
                                   <span>IP: {pt.ip}</span>
                                   <span>Vị trí: {loc || "Nội bộ"}</span>
+                                  <span className="text-[#4B3B9B] font-semibold">
+                                    Tọa độ: {pt.geo.loc || "—"}
+                                  </span>
                                   <span className="truncate max-w-[200px]" title={pt.userAgent}>
                                     Thiết bị: {pt.userAgent}
                                   </span>
@@ -931,6 +934,12 @@ export default function AttackerMapPage() {
                       <span className="font-semibold text-[#1A1A2E]">
                         {loc || "Nội bộ / Đang xác định"}{" "}
                         {modalSession.geo.org ? `(${modalSession.geo.org})` : ""}
+                      </span>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="text-[#8E8EA9]">Tọa độ (Lat, Lon): </span>
+                      <span className="font-mono font-bold text-[#4B3B9B]">
+                        {modalSession.geo.loc || "Chưa xác định"}
                       </span>
                     </div>
                     <div className="sm:col-span-2 truncate">
