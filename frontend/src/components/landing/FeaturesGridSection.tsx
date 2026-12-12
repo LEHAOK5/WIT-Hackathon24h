@@ -141,10 +141,10 @@ export function FeaturesGridSection() {
 
         <div className="pt-2">
           <a
-            href="#section-03"
+            href="#section-04"
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] rounded"
           >
-            <span>Tiếp theo · 03 Trình diễn &amp; Tình huống thực tế</span>
+            <span>Tiếp theo · 04 Hiệu quả đo lường</span>
             <span aria-hidden="true">→</span>
           </a>
         </div>

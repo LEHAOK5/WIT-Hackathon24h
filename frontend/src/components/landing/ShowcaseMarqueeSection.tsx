@@ -186,10 +186,10 @@ export function ShowcaseMarqueeSection() {
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-10">
         <a
-          href="#section-04"
+          href="#section-01"
           className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] rounded"
         >
-          <span>Tiếp theo · 04 Hiệu quả đo lường</span>
+          <span>Tiếp theo · Kiến trúc 3 trụ cột phòng thủ</span>
           <span aria-hidden="true">→</span>
         </a>
       </div>
