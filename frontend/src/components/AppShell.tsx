@@ -256,14 +256,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* 3. Live 3D Character Simulation Status Pill */}
-      <div className="pointer-events-none fixed top-[84px] left-1/2 -translate-x-1/2 z-20 hidden md:flex">
-        <div className="px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/90 shadow-md text-[11px] font-bold text-[#0F172A] flex items-center gap-2">
-          <span>{simState.statusBanner}</span>
-        </div>
-      </div>
-
-      {/* 4. Main Workspace Area: Left Floating Dock + Active HUD/Drawer */}
+      {/* 3. Main Workspace Area: Left Floating Dock + Active HUD/Drawer */}
       <div className="relative z-20 h-[calc(100vh-84px)] p-3 sm:p-5 flex gap-4 pointer-events-none">
         {/* Left Floating Vertical Dock (8 Modules) */}
         <aside className="hidden lg:flex w-60 shrink-0 flex-col justify-between rounded-2xl bg-white/82 backdrop-blur-xl border border-white/85 shadow-[0_12px_36px_rgba(15,23,42,0.1)] p-3 pointer-events-auto">
@@ -327,23 +320,33 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Right Content Area */}
-        <main className="flex-1 min-w-0 h-full relative">
-          {isCommandCenterOverview ? (
-            /* Command Center: Floating HUD overlays directly over 3D scene */
-            <div className="w-full h-full">{children}</div>
-          ) : isPlayground ? (
-            /* Playground: Right-side 40% sliding glass panel leaving 60% left open for 3D characters */
-            <div className="w-full h-full flex justify-end">
-              <div className="pointer-events-auto w-full lg:w-[42%] xl:w-[40%] h-full overflow-y-auto rounded-2xl bg-white/88 backdrop-blur-xl border border-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.14)] p-4 sm:p-5">
-                {children}
+        <main className="flex-1 min-w-0 h-full relative flex flex-col gap-2.5">
+          {(isCommandCenterOverview || isPlayground) && (
+            <div className="hidden md:flex justify-center shrink-0 pointer-events-none">
+              <div className="px-4 py-1.5 rounded-full bg-white/88 backdrop-blur-md border border-white/95 shadow-sm text-[11px] font-bold text-[#0F172A] flex items-center gap-2">
+                <span>{simState.statusBanner}</span>
               </div>
             </div>
-          ) : (
-            /* Other Modules (Logs, Canaries, Banned, Map, Projects): Glassmorphism floating panel */
-            <div className="pointer-events-auto w-full h-full overflow-y-auto rounded-2xl bg-white/88 backdrop-blur-xl border border-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.14)] p-4 sm:p-6">
-              {children}
-            </div>
           )}
+
+          <div className="flex-1 min-h-0 relative">
+            {isCommandCenterOverview ? (
+              /* Command Center: Floating HUD overlays directly over 3D scene */
+              <div className="w-full h-full">{children}</div>
+            ) : isPlayground ? (
+              /* Playground: Right-side 40% sliding glass panel leaving 60% left open for 3D characters */
+              <div className="w-full h-full flex justify-end">
+                <div className="pointer-events-auto w-full lg:w-[42%] xl:w-[40%] h-full overflow-y-auto rounded-2xl bg-white/88 backdrop-blur-xl border border-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.14)] p-4 sm:p-5">
+                  {children}
+                </div>
+              </div>
+            ) : (
+              /* Other Modules (Logs, Canaries, Banned, Map, Projects): Glassmorphism floating panel */
+              <div className="pointer-events-auto w-full h-full overflow-y-auto rounded-2xl bg-white/88 backdrop-blur-xl border border-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.14)] p-4 sm:p-6">
+                {children}
+              </div>
+            )}
+          </div>
         </main>
       </div>
 
