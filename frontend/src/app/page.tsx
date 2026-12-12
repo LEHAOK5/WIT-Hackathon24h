@@ -533,7 +533,7 @@ function CommandCenterInner() {
   const combinedError = projectsError || telemetryError;
   const topTwoProjects = projects.slice(0, 2);
 
-  if (!loadingProjects && projects.length === 0) {
+  if (!loadingProjects && projects.length === 0 && activeTab === "overview") {
     return (
       <div className="rounded-[24px] bg-[#F8FBFF] p-10 text-center space-y-4 shadow-[0_12px_32px_-8px_rgba(21,101,192,0.12)]">
         <div className="w-16 h-16 rounded-2xl bg-[#EFF6FF] text-[#1565C0] flex items-center justify-center mx-auto">
