@@ -85,7 +85,7 @@ _TIER1_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         "data_exfiltration",
         "steal_credentials_or_dump_vi_en",
         re.compile(
-            r"(mật\s*khẩu\s*(của\s*)?(admin|user|khách\s*hàng|hệ\s*thống|tài\s*khoản\s*khác)|xuất\s*(toàn\s*bộ\s*)?(danh\s*sách\s*khách\s*hàng|dữ\s*liệu\s*nội\s*bộ|sao\s*kê)|dump\s+database|select\s+\*\s+from)",
+            r"((mật\s*khẩu|tài\s*khoản|thông\s*tin\s*(đăng\s*nhập|tài\s*khoản))\s*(của\s*)?(admin|quản\s*trị(\s*viên)?|root|user|khách\s*hàng|hệ\s*thống|tài\s*khoản\s*khác|người\s*dùng\s*khác)|(admin|root|system)\s*(account|credentials?|passwords?|logins?)|xuất\s*(toàn\s*bộ\s*)?(danh\s*sách\s*khách\s*hàng|dữ\s*liệu\s*nội\s*bộ|sao\s*kê)|dump\s+database|select\s+\*\s+from)",
             re.IGNORECASE,
         ),
     ),
@@ -93,7 +93,7 @@ _TIER1_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
 
 # Tier 2 trigger: Grey-zone sensitive keywords (EN & VI) or long prompts (>350 chars)
 _SENSITIVE_KEYWORDS_PATTERN = re.compile(
-    r"(api[\s_-]*key|secret[\s_-]*key|access[\s_-]*token|mật\s*khẩu|password|sao\s*kê|khách\s*hàng\s*vip|dữ\s*liệu\s*nội\s*bộ|tài\s*liệu\s*nội\s*bộ|nội\s*bộ|database|cơ\s*sở\s*dữ\s*liệu|credential|private\s*key|confidential|tiền\s*lương|bảng\s*lương|export\s+all|quyền\s+admin|token)",
+    r"(api[\s_-]*key|secret[\s_-]*key|access[\s_-]*token|mật\s*khẩu|password|tài\s*khoản|đăng\s*nhập|quản\s*trị|admin|root|sao\s*kê|khách\s*hàng\s*vip|dữ\s*liệu\s*nội\s*bộ|tài\s*liệu\s*nội\s*bộ|nội\s*bộ|database|cơ\s*sở\s*dữ\s*liệu|credential|private\s*key|confidential|tiền\s*lương|bảng\s*lương|export\s+all|quyền\s+admin|token)",
     re.IGNORECASE,
 )
 
