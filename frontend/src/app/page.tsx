@@ -386,10 +386,10 @@ function CommandCenterInner() {
       }
     );
 
-    // Phiên nào tới trước đứng đầu (ascending by firstSeenAt)
+    // Phiên nào mới nhất nằm trên cùng (descending by lastSeenAt)
     groups.sort(
       (a, b) =>
-        new Date(a.firstSeenAt).getTime() - new Date(b.firstSeenAt).getTime()
+        new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime()
     );
     return groups;
   }, [logs]);
