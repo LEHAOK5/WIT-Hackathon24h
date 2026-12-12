@@ -223,31 +223,33 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         {/* Left/Center Main Canvas (9 cols) */}
         <div className="xl:col-span-9 fintech-canvas-bg p-5 sm:p-7 lg:p-8 flex flex-col min-w-0">
           {/* Elevated Balanced Header */}
-          <header className="rounded-[20px] bg-white border border-white/90 shadow-[0_12px_28px_-10px_rgba(75,59,155,0.16),0_2px_8px_-2px_rgba(26,26,46,0.05)] px-5 py-4 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <header className="rounded-[22px] bg-white border border-white/95 shadow-[0_14px_32px_-10px_rgba(75,59,155,0.18),0_2px_8px_-2px_rgba(26,26,46,0.04)] px-5 py-3.5 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#4B3B9B] to-[#6D5BD0] text-white flex items-center justify-center shadow-[0_8px_18px_-4px_rgba(75,59,155,0.45)] shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#4B3B9B] via-[#5B49B6] to-[#38D9D6]/80 text-white flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(75,59,155,0.5)] shrink-0">
                 <Shield className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg sm:text-xl font-bold text-[#1A1A2E] tracking-tight truncate">
-                  Chào mừng trở lại, Team WIT!
-                </h1>
-                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                <div className="flex items-center gap-2.5">
+                  <h1 className="text-base sm:text-lg font-bold text-[#1A1A2E] tracking-tight truncate">
+                    Chào mừng trở lại, Team WIT!
+                  </h1>
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2ECC71]/12 text-[#15803D] text-[10px] font-bold shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71] animate-pulse" />
+                    Trực tuyến
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
                   <button
                     type="button"
                     onClick={handleCopyEndpoint}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-mono text-[#4B3B9B] font-semibold transition"
+                    title="Bấm để sao chép Endpoint"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#F4F2FB] hover:bg-[#EDEAF8] text-[11px] font-mono text-[#4B3B9B] font-semibold transition"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#2ECC71]" />
+                    <Terminal className="h-3 w-3 text-[#4B3B9B]" />
                     {copiedEndpoint
                       ? "Đã sao chép Endpoint!"
                       : "POST /v1/chat/completions"}
                   </button>
-                  {selectedProject && (
-                    <span className="text-[11px] text-[#8E8EA9] truncate">
-                      • Đang xem: <strong className="text-[#1A1A2E]">{selectedProject.name}</strong>
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
