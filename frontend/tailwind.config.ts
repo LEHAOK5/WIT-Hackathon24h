@@ -9,15 +9,19 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        navy: {
-          950: "#060b16",
-          900: "#0b1220",
-          850: "#10192c",
-          800: "#152038",
-        },
+        shell: "#2E4455",
+        "card-soft": "#F6F8FA",
+        "teal-primary": "#1B8083",
+        "teal-deep": "#105E62",
+        "teal-soft": "#E6F4F4",
+        "peach-card": "#FCEAE0",
+        "peach-accent": "#F58634",
+        ink: "#1E293B",
+        muted: "#64748B",
       },
-      animation: {
-        "pulse-fast": "pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+      fontFamily: {
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        mono: ["var(--font-jetbrains-mono)", "monospace"],
       },
     },
   },

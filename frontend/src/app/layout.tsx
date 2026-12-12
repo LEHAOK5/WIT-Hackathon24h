@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
+import { PortalProvider } from "@/components/PortalContext";
 
-const inter = Inter({ subsets: ["latin", "vietnamese"] });
+const inter = Inter({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-inter",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-jetbrains-mono",
+});
 
 export const metadata: Metadata = {
   title: "WIT-Gate | Cổng Bảo Vệ AI & Bẫy Mật Chủ Động",
@@ -17,9 +26,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className="dark">
-      <body className={`${inter.className} bg-navy-950 text-slate-100 antialiased`}>
-        <AppShell>{children}</AppShell>
+    <html lang="vi">
+      <body
+        className={`${inter.variable} ${jetbrainsMono.variable} font-sans bg-[#2E4455] text-[#1E293B] antialiased`}
+      >
+        <PortalProvider>
+          <AppShell>{children}</AppShell>
+        </PortalProvider>
       </body>
     </html>
   );

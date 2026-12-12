@@ -5,27 +5,37 @@
 @layer base {
   html,
   body {
-    background-color: #060b16;
-    color: #f1f5f9;
+    background-color: #2E4455;
+    color: #1E293B;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Custom sleek dark scrollbar */
+.hero-teal-gradient {
+  background: linear-gradient(
+    125deg,
+    #137679 0%,
+    #2C9B9C 52%,
+    #C9CBB8 84%,
+    #E8D5C4 100%
+  );
+}
+
+/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b1220;
+  background: #F6F8FA;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #94A3B8;
 }
