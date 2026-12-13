@@ -11,6 +11,10 @@ from app.config import get_settings
 from app.database import (
     build_ban_device_key,
     build_ban_ip_key,
+    build_project_ban_dev_key,
+    build_project_ban_ip_key,
+    build_project_ban_uid_key,
+    build_project_suspect_hw_key,
     clear_attack_stage,
     clear_device_block,
     clear_sticky_trap,
@@ -400,11 +404,21 @@ async def clear_all_banned_devices(project_id: str | None = None) -> dict[str, A
             dev_id = str(r.get("device_id") or "").strip()
             ip_addr = str(r.get("ip_address") or "").strip()
             proj_id = str(r.get("project_id") or "").strip()
+            hw_hash = str(r.get("hw_hash") or "").strip()
+            user_id = str(r.get("user_id") or "").strip()
             ua = str(r.get("user_agent") or "")
             if dev_id:
                 deleted_keys += int(redis.delete(build_ban_device_key(dev_id)) or 0)
+                if proj_id:
+                    deleted_keys += int(redis.delete(build_project_ban_dev_key(proj_id, dev_id)) or 0)
             if ip_addr and ip_addr not in ("unknown", "127.0.0.1", "::1"):
                 deleted_keys += int(redis.delete(build_ban_ip_key(ip_addr)) or 0)
+                if proj_id:
+                    deleted_keys += int(redis.delete(build_project_ban_ip_key(proj_id, ip_addr)) or 0)
+            if proj_id and hw_hash:
+                deleted_keys += int(redis.delete(build_project_suspect_hw_key(proj_id, hw_hash)) or 0)
+            if proj_id and user_id:
+                deleted_keys += int(redis.delete(build_project_ban_uid_key(proj_id, user_id)) or 0)
             if proj_id:
                 try:
                     deleted_keys += clear_device_block(proj_id, ip_addr, ua, dev_id or None)
@@ -453,13 +467,23 @@ async def unban_device_by_id(ban_id: str) -> dict[str, Any]:
         dev_id = str(row.get("device_id") or "").strip()
         ip_addr = str(row.get("ip_address") or "").strip()
         proj_id = str(row.get("project_id") or "").strip()
+        hw_hash = str(row.get("hw_hash") or "").strip()
+        user_id = str(row.get("user_id") or "").strip()
         ua = str(row.get("user_agent") or "")
 
         deleted_keys = 0
         if dev_id:
             deleted_keys += int(redis.delete(build_ban_device_key(dev_id)) or 0)
+            if proj_id:
+                deleted_keys += int(redis.delete(build_project_ban_dev_key(proj_id, dev_id)) or 0)
         if ip_addr and ip_addr not in ("unknown", "127.0.0.1", "::1"):
             deleted_keys += int(redis.delete(build_ban_ip_key(ip_addr)) or 0)
+            if proj_id:
+                deleted_keys += int(redis.delete(build_project_ban_ip_key(proj_id, ip_addr)) or 0)
+        if proj_id and hw_hash:
+            deleted_keys += int(redis.delete(build_project_suspect_hw_key(proj_id, hw_hash)) or 0)
+        if proj_id and user_id:
+            deleted_keys += int(redis.delete(build_project_ban_uid_key(proj_id, user_id)) or 0)
         if proj_id:
             try:
                 deleted_keys += clear_device_block(proj_id, ip_addr, ua, dev_id or None)

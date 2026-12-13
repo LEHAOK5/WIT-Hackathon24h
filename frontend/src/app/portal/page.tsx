@@ -661,6 +661,9 @@ function CommandCenterInner() {
                 const isJustUpdated =
                   sIdx === 0 &&
                   Date.now() - new Date(session.lastSeenAt).getTime() < 120_000;
+                const hasHardwareMatch = session.messages.some(
+                  (m) => m.metadata?.hardware_match === true
+                );
                 return (
                 <div
                   key={session.session_id}
@@ -690,6 +693,14 @@ function CommandCenterInner() {
                         {isJustUpdated && (
                           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2563EB] text-white">
                             Mới nhất
+                          </span>
+                        )}
+                        {hasHardwareMatch && (
+                          <span
+                            title="Phát hiện trùng vân tay phần cứng qua trình duyệt khác (Shadow Honeypot)"
+                            className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300"
+                          >
+                            Hardware Match
                           </span>
                         )}
                         <span className="font-mono text-xs font-bold text-[#0F172A]">
@@ -851,7 +862,21 @@ function CommandCenterInner() {
                         return (
                           <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
                             <td className="py-3.5 px-4 font-mono font-bold text-[#0F172A]">
-                              {dev.device_id}
+                              <div>{dev.device_id}</div>
+                              {(dev.hw_hash || dev.user_id) && (
+                                <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                                  {dev.hw_hash && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                      HW: {dev.hw_hash}
+                                    </span>
+                                  )}
+                                  {dev.user_id && (
+                                    <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                      UID: {dev.user_id}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
                               {dev.ip_address}
@@ -1263,7 +1288,21 @@ function CommandCenterInner() {
                         return (
                           <tr key={dev.id} className="hover:bg-[#FF5A5F]/5 transition-colors">
                             <td className="py-3.5 px-4 font-mono font-bold text-[#0F172A]">
-                              {dev.device_id}
+                              <div>{dev.device_id}</div>
+                              {(dev.hw_hash || dev.user_id) && (
+                                <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                                  {dev.hw_hash && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                      HW: {dev.hw_hash}
+                                    </span>
+                                  )}
+                                  {dev.user_id && (
+                                    <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                      UID: {dev.user_id}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3.5 px-4 font-mono font-semibold text-[#FF5A5F]">
                               {dev.ip_address}

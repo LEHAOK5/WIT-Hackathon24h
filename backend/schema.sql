@@ -114,10 +114,18 @@ CREATE TABLE IF NOT EXISTS banned_devices (
     project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     device_id TEXT NOT NULL,
     ip_address TEXT NOT NULL,
+    hw_hash TEXT,
+    user_id TEXT,
     user_agent TEXT,
     reason TEXT,
     banned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE banned_devices
+    ADD COLUMN IF NOT EXISTS hw_hash TEXT;
+
+ALTER TABLE banned_devices
+    ADD COLUMN IF NOT EXISTS user_id TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_banned_devices_project_id
     ON banned_devices (project_id, banned_at DESC);
@@ -127,6 +135,12 @@ CREATE INDEX IF NOT EXISTS idx_banned_devices_device_id
 
 CREATE INDEX IF NOT EXISTS idx_banned_devices_ip_address
     ON banned_devices (project_id, ip_address);
+
+CREATE INDEX IF NOT EXISTS idx_banned_devices_hw_hash
+    ON banned_devices (project_id, hw_hash);
+
+CREATE INDEX IF NOT EXISTS idx_banned_devices_user_id
+    ON banned_devices (project_id, user_id);
 
 -- ============================================================================
 -- 6. platform_users: Google OAuth users of the WIT-Gate SaaS platform

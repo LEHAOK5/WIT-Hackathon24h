@@ -16,6 +16,7 @@ import {
   User,
 } from "lucide-react";
 import {
+  computeHardwareHash,
   DeviceBannedError,
   fetchDeviceStatus,
   fetchProjectCanaries,
@@ -80,16 +81,17 @@ export default function PlaygroundPage() {
   const [sessionLogs, setSessionLogs] = useState<AttackLog[]>([]);
   const [sessionCanaries, setSessionCanaries] = useState<CanaryToken[]>([]);
   const [deviceId, setDeviceId] = useState<string>("");
+  const [hwHash, setHwHash] = useState<string>("");
   const [bannedInfo, setBannedInfo] = useState<{
     deviceId: string;
     ip: string;
     message: string;
   } | null>(null);
 
-  const checkDeviceBanStatus = useCallback(async (devId: string) => {
+  const checkDeviceBanStatus = useCallback(async (devId: string, hardwareHash?: string) => {
     if (!devId) return;
     try {
-      const st = await fetchDeviceStatus(devId);
+      const st = await fetchDeviceStatus(devId, { hwHash: hardwareHash });
       if (st.banned) {
         setBannedInfo({
           deviceId: st.device_id,
@@ -108,7 +110,10 @@ export default function PlaygroundPage() {
   useEffect(() => {
     const id = getOrCreateDeviceId();
     setDeviceId(id);
-    checkDeviceBanStatus(id);
+    computeHardwareHash().then((h) => {
+      setHwHash(h);
+      checkDeviceBanStatus(id, h);
+    });
   }, [checkDeviceBanStatus]);
 
   useEffect(() => {
@@ -204,6 +209,7 @@ export default function PlaygroundPage() {
         apiKey: apiKey.trim(),
         sessionId,
         deviceId: deviceId || undefined,
+        hwHash: hwHash || undefined,
         messages: nextMessages.map(({ role, content }) => ({ role, content })),
         model: model.trim() || "gemini-3.5-flash-lite",
       });

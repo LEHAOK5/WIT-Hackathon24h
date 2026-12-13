@@ -179,13 +179,33 @@ def clear_attack_stage(project_id: str, session_id: str) -> int:
 
 
 def build_ban_device_key(device_id: str) -> str:
-    """Build Redis key for a banned device_id."""
+    """Build legacy global Redis key for a banned device_id."""
     return f"witgate:ban:device:{device_id.strip()}"
 
 
 def build_ban_ip_key(ip_address: str) -> str:
-    """Build Redis key for a banned IP address."""
+    """Build legacy global Redis key for a banned IP address."""
     return f"witgate:ban:ip:{ip_address.strip()}"
+
+
+def build_project_ban_ip_key(project_id: str, ip_address: str) -> str:
+    """Build Layer-1 Hard Ban Redis key for IP per project."""
+    return f"ban:{project_id.strip()}:ip:{ip_address.strip()}"
+
+
+def build_project_ban_dev_key(project_id: str, device_id: str) -> str:
+    """Build Layer-1 Hard Ban Redis key for device_id per project."""
+    return f"ban:{project_id.strip()}:dev:{device_id.strip()}"
+
+
+def build_project_ban_uid_key(project_id: str, user_id: str) -> str:
+    """Build Layer-3 Account Ban Redis key for user_id per project."""
+    return f"ban:{project_id.strip()}:uid:{user_id.strip()}"
+
+
+def build_project_suspect_hw_key(project_id: str, hw_hash: str) -> str:
+    """Build Layer-2 Cross-Browser Hardware Suspect Redis key per project."""
+    return f"suspect:{project_id.strip()}:hw:{hw_hash.strip()}"
 
 
 def ban_device_and_ip(
@@ -195,18 +215,34 @@ def ban_device_and_ip(
     user_agent: str = "unknown",
     reason: str = "AUTO_BAN",
     force_ip_ban: bool = False,
+    hw_hash: str | None = None,
+    user_id: str | None = None,
+    ttl_seconds: int | None = None,
 ) -> dict[str, str]:
-    """Persist permanent device/IP ban in Redis and Supabase `banned_devices`."""
+    """Persist 3-layer device/IP/account/hardware ban in Redis (24h TTL) and Supabase `banned_devices`."""
+    settings = get_settings()
     redis = get_redis_client()
+    ttl = ttl_seconds if ttl_seconds is not None else settings.trap_session_ttl_seconds
     clean_dev = (device_id or "").strip()
     clean_ip = (ip_address or "unknown").strip()
+    clean_hw = (hw_hash or "").strip()
+    clean_uid = (user_id or "").strip()
     resolved_dev = clean_dev or f"ip-{clean_ip}"
 
     if clean_dev:
-        redis.set(build_ban_device_key(clean_dev), reason)
+        redis.set(build_ban_device_key(clean_dev), reason, ex=ttl)
+        redis.set(build_project_ban_dev_key(project_id, clean_dev), reason, ex=ttl)
+
     if clean_ip and clean_ip not in ("unknown", "127.0.0.1", "::1"):
         if force_ip_ban or is_end_user_device(clean_ip, user_agent, clean_dev or None):
-            redis.set(build_ban_ip_key(clean_ip), reason)
+            redis.set(build_ban_ip_key(clean_ip), reason, ex=ttl)
+            redis.set(build_project_ban_ip_key(project_id, clean_ip), reason, ex=ttl)
+
+    if clean_uid:
+        redis.set(build_project_ban_uid_key(project_id, clean_uid), reason, ex=ttl)
+
+    if clean_hw:
+        redis.set(build_project_suspect_hw_key(project_id, clean_hw), reason, ex=ttl)
 
     try:
         supabase = get_supabase_client()
@@ -219,68 +255,162 @@ def ban_device_and_ip(
             .execute()
         )
         if not existing.data:
-            supabase.table("banned_devices").insert(
-                {
-                    "project_id": project_id,
-                    "device_id": resolved_dev,
-                    "ip_address": clean_ip,
-                    "user_agent": user_agent,
-                    "reason": reason,
-                }
-            ).execute()
+            base_row: dict[str, str] = {
+                "project_id": project_id,
+                "device_id": resolved_dev,
+                "ip_address": clean_ip,
+                "user_agent": user_agent,
+                "reason": reason,
+            }
+            extended_row = dict(base_row)
+            if clean_hw:
+                extended_row["hw_hash"] = clean_hw
+            if clean_uid:
+                extended_row["user_id"] = clean_uid
+            try:
+                supabase.table("banned_devices").insert(extended_row).execute()
+            except Exception:
+                supabase.table("banned_devices").insert(base_row).execute()
+        elif clean_hw or clean_uid:
+            patch: dict[str, str] = {"ip_address": clean_ip, "reason": reason}
+            if clean_hw:
+                patch["hw_hash"] = clean_hw
+            if clean_uid:
+                patch["user_id"] = clean_uid
+            try:
+                supabase.table("banned_devices").update(patch).eq("id", existing.data[0]["id"]).execute()
+            except Exception:
+                pass
     except Exception:
         pass
 
-    return {"device_id": resolved_dev, "ip_address": clean_ip}
+    return {
+        "device_id": resolved_dev,
+        "ip_address": clean_ip,
+        "hw_hash": clean_hw,
+        "user_id": clean_uid,
+    }
+
+
+def check_hard_ban_status(
+    project_id: str | None,
+    device_id: str | None,
+    ip_address: str,
+    user_agent: str = "unknown",
+    user_id: str | None = None,
+) -> tuple[bool, str]:
+    """Check Layer-1 (IP/Device) and Layer-3 (User ID) Hard Ban in Redis. Returns (banned, reason)."""
+    redis = get_redis_client()
+    clean_proj = (project_id or "").strip()
+    clean_dev = (device_id or "").strip()
+    clean_ip = (ip_address or "").strip()
+    clean_uid = (user_id or "").strip()
+
+    if clean_proj:
+        if clean_dev:
+            r = redis.get(build_project_ban_dev_key(clean_proj, clean_dev))
+            if r is not None:
+                return True, str(r)
+        if clean_uid:
+            r = redis.get(build_project_ban_uid_key(clean_proj, clean_uid))
+            if r is not None:
+                return True, str(r)
+        if (
+            clean_ip
+            and clean_ip not in ("unknown", "127.0.0.1", "::1")
+            and is_end_user_device(clean_ip, user_agent, clean_dev or None)
+        ):
+            r = redis.get(build_project_ban_ip_key(clean_proj, clean_ip))
+            if r is not None:
+                return True, str(r)
+
+    if clean_dev:
+        r = redis.get(build_ban_device_key(clean_dev))
+        if r is not None:
+            return True, str(r)
+
+    if (
+        clean_ip
+        and clean_ip not in ("unknown", "127.0.0.1", "::1")
+        and is_end_user_device(clean_ip, user_agent, clean_dev or None)
+    ):
+        r = redis.get(build_ban_ip_key(clean_ip))
+        if r is not None:
+            return True, str(r)
+
+    return False, ""
+
+
+def is_hardware_suspect(project_id: str | None, hw_hash: str | None) -> bool:
+    """Check Layer-2 Cross-Browser Hardware Fingerprint suspect status in Redis."""
+    clean_proj = (project_id or "").strip()
+    clean_hw = (hw_hash or "").strip()
+    if not clean_proj or not clean_hw:
+        return False
+    redis = get_redis_client()
+    return redis.get(build_project_suspect_hw_key(clean_proj, clean_hw)) is not None
 
 
 def is_device_or_ip_banned(
     device_id: str | None,
     ip_address: str,
     user_agent: str = "unknown",
+    project_id: str | None = None,
+    user_id: str | None = None,
 ) -> bool:
-    """Check if X-Device-Id or real end-user IP is banned in Redis."""
-    redis = get_redis_client()
-    clean_dev = (device_id or "").strip()
-    if clean_dev and redis.get(build_ban_device_key(clean_dev)) is not None:
-        return True
-    clean_ip = (ip_address or "").strip()
-    if (
-        clean_ip
-        and clean_ip not in ("unknown", "127.0.0.1", "::1")
-        and is_end_user_device(clean_ip, user_agent, clean_dev or None)
-        and redis.get(build_ban_ip_key(clean_ip)) is not None
-    ):
-        return True
-    return False
+    """Check if X-Device-Id, User ID, or real end-user IP is banned in Redis."""
+    banned, _ = check_hard_ban_status(
+        project_id=project_id,
+        device_id=device_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        user_id=user_id,
+    )
+    return banned
 
 
 def unban_device_and_ip(
     project_id: str,
     device_id: str,
     ip_address: str | None = None,
+    hw_hash: str | None = None,
+    user_id: str | None = None,
 ) -> int:
-    """Remove device & IP ban from Redis and Supabase `banned_devices`."""
+    """Remove 3-layer device, IP, account, and hardware suspect keys from Redis and Supabase."""
     redis = get_redis_client()
     deleted = 0
     clean_dev = device_id.strip()
     if clean_dev:
         deleted += int(redis.delete(build_ban_device_key(clean_dev)) or 0)
+        deleted += int(redis.delete(build_project_ban_dev_key(project_id, clean_dev)) or 0)
     if ip_address and ip_address.strip():
-        deleted += int(redis.delete(build_ban_ip_key(ip_address.strip())) or 0)
+        clean_ip = ip_address.strip()
+        deleted += int(redis.delete(build_ban_ip_key(clean_ip)) or 0)
+        deleted += int(redis.delete(build_project_ban_ip_key(project_id, clean_ip)) or 0)
+    if hw_hash and hw_hash.strip():
+        deleted += int(redis.delete(build_project_suspect_hw_key(project_id, hw_hash.strip())) or 0)
+    if user_id and user_id.strip():
+        deleted += int(redis.delete(build_project_ban_uid_key(project_id, user_id.strip())) or 0)
     try:
         supabase = get_supabase_client()
         rows = (
             supabase.table("banned_devices")
-            .select("id, ip_address")
+            .select("*")
             .eq("project_id", project_id)
             .eq("device_id", clean_dev)
             .execute()
         )
         for r in (rows.data or []):
             r_ip = str(r.get("ip_address") or "").strip()
+            r_hw = str(r.get("hw_hash") or "").strip()
+            r_uid = str(r.get("user_id") or "").strip()
             if r_ip:
                 deleted += int(redis.delete(build_ban_ip_key(r_ip)) or 0)
+                deleted += int(redis.delete(build_project_ban_ip_key(project_id, r_ip)) or 0)
+            if r_hw:
+                deleted += int(redis.delete(build_project_suspect_hw_key(project_id, r_hw)) or 0)
+            if r_uid:
+                deleted += int(redis.delete(build_project_ban_uid_key(project_id, r_uid)) or 0)
         supabase.table("banned_devices").delete().eq("project_id", project_id).eq(
             "device_id", clean_dev
         ).execute()

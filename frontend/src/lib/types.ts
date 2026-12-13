@@ -120,6 +120,8 @@ export interface BannedDevice {
   project_id: string;
   device_id: string;
   ip_address: string;
+  hw_hash?: string | null;
+  user_id?: string | null;
   user_agent: string | null;
   reason: string | null;
   banned_at: string;
@@ -127,6 +129,8 @@ export interface BannedDevice {
 
 export interface DeviceStatusResponse {
   banned: boolean;
+  status?: string;
+  mode?: string;
   device_id: string;
   ip: string;
 }

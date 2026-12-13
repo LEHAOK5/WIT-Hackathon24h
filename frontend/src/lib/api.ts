@@ -77,6 +77,78 @@ export function getOrCreateDeviceId(): string {
   }
 }
 
+export async function computeHardwareHash(): Promise<string> {
+  if (typeof window === "undefined") return "";
+  const w = window as unknown as {
+    WIT_GATE_CONTEXT?: { hwHash?: string };
+    WIT_GATE_HW_HASH?: string;
+  };
+  const cached = w.WIT_GATE_CONTEXT?.hwHash || w.WIT_GATE_HW_HASH;
+  if (cached && cached.startsWith("hw_")) return cached;
+
+  let webgl = "no-webgl";
+  try {
+    const canvas = document.createElement("canvas");
+    const gl =
+      (canvas.getContext("webgl") as WebGLRenderingContext | null) ||
+      (canvas.getContext("experimental-webgl") as WebGLRenderingContext | null);
+    if (gl) {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      if (dbg) {
+        const vendor = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || "";
+        const renderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "";
+        webgl = `${String(vendor)}~${String(renderer)}`;
+      } else {
+        webgl = String(gl.getParameter(gl.RENDERER) || "webgl-masked");
+      }
+    }
+  } catch {
+    webgl = "no-webgl";
+  }
+
+  let tz = "UTC";
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    tz = "UTC";
+  }
+  const scr = window.screen
+    ? `${window.screen.width}x${window.screen.height}x${window.screen.colorDepth || 24}`
+    : "0x0x24";
+  const dpr = window.devicePixelRatio || 1;
+  const cores = navigator.hardwareConcurrency || 0;
+  const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory || 0;
+  const plat = navigator.platform || "";
+  const raw = [webgl, scr, dpr, cores, mem, tz, plat].join("|");
+
+  try {
+    if (window.crypto?.subtle && typeof TextEncoder !== "undefined") {
+      const bytes = new TextEncoder().encode(raw);
+      const buf = await window.crypto.subtle.digest("SHA-256", bytes);
+      const hex = Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      return `hw_${hex.slice(0, 24)}`;
+    }
+  } catch {
+    // Fall back to deterministic non-crypto hash on plain HTTP
+  }
+
+  let h1 = 2166136261;
+  let h2 = 33554467;
+  let h3 = 42424242;
+  for (let i = 0; i < raw.length; i += 1) {
+    const c = raw.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = Math.imul(h2 ^ (c + i), 2246822519);
+    h3 = Math.imul(h3 ^ (c << 1), 3266489917);
+  }
+  const p1 = (h1 >>> 0).toString(16).padStart(8, "0");
+  const p2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  const p3 = (h3 >>> 0).toString(16).padStart(8, "0");
+  return `hw_${(p1 + p2 + p3).slice(0, 24)}`;
+}
+
 export class DeviceBannedError extends Error {
   deviceId: string;
   ip: string;
@@ -222,6 +294,8 @@ export async function sendPlaygroundChat(params: {
   apiKey: string;
   sessionId: string;
   deviceId?: string;
+  hwHash?: string;
+  userId?: string;
   messages: ChatMessage[];
   model?: string;
 }): Promise<{
@@ -229,13 +303,29 @@ export async function sendPlaygroundChat(params: {
   model: string;
   choices: Array<{ message: { role: string; content: string } }>;
 }> {
+  const ctx =
+    typeof window !== "undefined"
+      ? (
+          window as unknown as {
+            WIT_GATE_CONTEXT?: { deviceId?: string; hwHash?: string; userId?: string };
+          }
+        ).WIT_GATE_CONTEXT
+      : undefined;
+  const effectiveDeviceId = params.deviceId || ctx?.deviceId || getOrCreateDeviceId();
+  const effectiveHwHash = params.hwHash || ctx?.hwHash || (await computeHardwareHash());
+  const effectiveUserId = params.userId || ctx?.userId || "";
+
   const res = await fetch(`${API_BASE_URL}/v1/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${params.apiKey}`,
       "X-Session-Id": params.sessionId,
-      ...(params.deviceId ? { "X-Device-Id": params.deviceId } : {}),
+      ...(effectiveDeviceId
+        ? { "X-Device-Id": effectiveDeviceId, "X-WIT-Device-ID": effectiveDeviceId }
+        : {}),
+      ...(effectiveHwHash ? { "X-WIT-Hardware-Hash": effectiveHwHash } : {}),
+      ...(effectiveUserId ? { "X-WIT-User-ID": effectiveUserId } : {}),
     },
     body: JSON.stringify({
       model: params.model || "gpt-4o-mini",
@@ -275,11 +365,17 @@ export async function sendPlaygroundChat(params: {
 }
 
 export async function fetchDeviceStatus(
-  deviceId: string
+  deviceId: string,
+  options?: { hwHash?: string; userId?: string; apiKey?: string }
 ): Promise<DeviceStatusResponse> {
+  const hwHash = options?.hwHash || (await computeHardwareHash());
   return requestJson<DeviceStatusResponse>("/v1/device-status", {
     headers: {
       "X-Device-Id": deviceId,
+      "X-WIT-Device-ID": deviceId,
+      ...(hwHash ? { "X-WIT-Hardware-Hash": hwHash } : {}),
+      ...(options?.userId ? { "X-WIT-User-ID": options.userId } : {}),
+      ...(options?.apiKey ? { "X-WIT-Key": options.apiKey } : {}),
     },
   });
 }

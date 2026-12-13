@@ -153,6 +153,8 @@ async def _record_canary_trigger(
             if project_id:
                 try:
                     session_device_id: str | None = None
+                    session_hw_hash: str | None = None
+                    session_user_id: str | None = None
                     if session_id:
                         log_res = (
                             supabase.table("attack_logs")
@@ -164,7 +166,10 @@ async def _record_canary_trigger(
                             .execute()
                         )
                         if log_res.data and isinstance(log_res.data[0].get("metadata"), dict):
-                            session_device_id = log_res.data[0]["metadata"].get("device_id")
+                            meta = log_res.data[0]["metadata"]
+                            session_device_id = meta.get("device_id")
+                            session_hw_hash = meta.get("hw_hash")
+                            session_user_id = meta.get("user_id")
 
                     set_device_block(
                         project_id=project_id,
@@ -180,6 +185,8 @@ async def _record_canary_trigger(
                         user_agent=user_agent,
                         reason=f"CANARY_{event_kind.upper()}:{token_value}",
                         force_ip_ban=True,
+                        hw_hash=session_hw_hash,
+                        user_id=session_user_id,
                     )
                     await notify_device_banned(
                         project_id=project_id,
