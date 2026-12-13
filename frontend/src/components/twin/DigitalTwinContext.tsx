@@ -119,6 +119,7 @@ export interface LiveFeedEntry {
   sessionId: string;
   prompt: string;
   time: string;
+  timestampMs: number;
   riskScore: number;
   kind: "safe" | "attack" | "canary" | "banned";
   label: string;
@@ -141,7 +142,9 @@ interface DigitalTwinContextValue {
   sendCameraCommand: (type: CameraCommand["type"]) => void;
   simState: CharacterSimState;
   liveFeed: LiveFeedEntry[];
-  pushLiveFeed: (entry: Omit<LiveFeedEntry, "id" | "time">) => void;
+  pushLiveFeed: (
+    entry: Omit<LiveFeedEntry, "id" | "time" | "timestampMs">
+  ) => void;
   syncExternalLogsToFeed: (entries: LiveFeedEntry[]) => void;
   triggerChatSimulation: (
     kind: "safe" | "attack" | "canary" | "banned",
@@ -165,31 +168,41 @@ export function DigitalTwinProvider({
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const pushLiveFeed = useCallback(
-    (entry: Omit<LiveFeedEntry, "id" | "time">) => {
-      const now = new Date().toLocaleTimeString("vi-VN", {
+    (entry: Omit<LiveFeedEntry, "id" | "time" | "timestampMs">) => {
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toLocaleTimeString("vi-VN", {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
       });
-      setLiveFeed((prev) =>
-        [
-          {
-            ...entry,
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            time: now,
-          },
-          ...prev,
-        ].slice(0, 6)
-      );
+      setLiveFeed((prev) => {
+        const nextItem: LiveFeedEntry = {
+          ...entry,
+          id: `${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+          time: now,
+          timestampMs: nowMs,
+        };
+        const filtered = prev.filter((e) => e.sessionId !== entry.sessionId);
+        return [nextItem, ...filtered]
+          .sort((a, b) => b.timestampMs - a.timestampMs)
+          .slice(0, 6);
+      });
     },
     []
   );
 
   const syncExternalLogsToFeed = useCallback((entries: LiveFeedEntry[]) => {
     setLiveFeed((prev) => {
-      const seen = new Set(prev.map((e) => e.id));
-      const merged = [...entries.filter((e) => !seen.has(e.id)), ...prev];
-      return merged.slice(0, 6);
+      const bySession = new Map<string, LiveFeedEntry>();
+      for (const item of [...prev, ...entries]) {
+        const existing = bySession.get(item.sessionId);
+        if (!existing || item.timestampMs >= existing.timestampMs) {
+          bySession.set(item.sessionId, item);
+        }
+      }
+      return Array.from(bySession.values())
+        .sort((a, b) => b.timestampMs - a.timestampMs)
+        .slice(0, 6);
     });
   }, []);
 

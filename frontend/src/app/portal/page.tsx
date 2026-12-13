@@ -657,10 +657,18 @@ function CommandCenterInner() {
                 Không có phiên hội thoại nào phù hợp.
               </div>
             ) : (
-              filteredSessions.map((session) => (
+              filteredSessions.map((session, sIdx) => {
+                const isJustUpdated =
+                  sIdx === 0 &&
+                  Date.now() - new Date(session.lastSeenAt).getTime() < 120_000;
+                return (
                 <div
                   key={session.session_id}
-                  className="bg-white rounded-[16px] px-4 py-3 border border-white/90 shadow-[0_8px_22px_-8px_rgba(21,101,192,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  className={`bg-white rounded-[16px] px-4 py-3 border shadow-[0_8px_22px_-8px_rgba(21,101,192,0.12)] hover:-translate-y-0.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                    isJustUpdated
+                      ? "border-[#2563EB]/40 ring-1 ring-[#2563EB]/20"
+                      : "border-white/90"
+                  }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div
@@ -679,6 +687,11 @@ function CommandCenterInner() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
+                        {isJustUpdated && (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2563EB] text-white">
+                            Mới nhất
+                          </span>
+                        )}
                         <span className="font-mono text-xs font-bold text-[#0F172A]">
                           {session.session_id}
                         </span>
@@ -765,7 +778,8 @@ function CommandCenterInner() {
                     )}
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 

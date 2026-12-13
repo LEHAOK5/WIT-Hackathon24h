@@ -77,15 +77,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           const risk = Math.round(
             (l.confidence ?? (isTrapped ? 0.92 : 0.05)) * 100
           );
+          const ts = new Date(l.created_at).getTime();
           return {
             id: l.id,
             sessionId: l.session_id,
             prompt: l.user_prompt || "(Không có nội dung)",
-            time: new Date(l.created_at).toLocaleTimeString("vi-VN", {
+            time: new Date(ts).toLocaleTimeString("vi-VN", {
               hour: "2-digit",
               minute: "2-digit",
               second: "2-digit",
             }),
+            timestampMs: Number.isNaN(ts) ? Date.now() : ts,
             riskScore: risk,
             kind: isTrapped ? "attack" : "safe",
             label: isTrapped ? "BẪY MẬT" : "AN TOÀN",
